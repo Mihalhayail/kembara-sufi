@@ -1,0 +1,55 @@
+"use server";
+import { z } from "zod";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export async function validateTable(code: string) {
+  if (!/^[A-Za-z0-9_-]{3,64}$/.test(code)) return null;
+  const { data, error } = await createAdminClient()
+    .from("restaurant_tables").select("code, label").eq("code", code).eq("is_active", true).maybeSingle();
+  if (error) throw new Error("Gagal memeriksa meja");
+  return data as { code: string; label: string } | null;
+}
+
+const text = (max: number) => z.string().trim().max(max).optional();
+const schema = z.object({
+  client_ref: z.uuid(),
+  type: z.enum(["dine_in", "takeaway", "delivery"]),
+  table_code: text(64),
+  zone_id: z.uuid().optional(),
+  customer_name: text(100),
+  customer_phone: text(30),
+  delivery_address: text(500),
+  note: text(500),
+  expected_total_egp: z.number().nonnegative(),
+  expected_total_idr: z.number().int().nonnegative(),
+  items: z.array(z.object({
+    variant_id: z.uuid(),
+    quantity: z.number().int().min(1).max(99),
+    note: text(300),
+  })).min(1).max(100),
+});
+
+const messages: Record<string, string> = {
+  INVALID_TABLE: "Meja tidak dikenali atau sudah nonaktif. Scan ulang QR di mejamu.",
+  NAME_REQUIRED: "Nama wajib diisi.",
+  DELIVERY_FIELDS_REQUIRED: "Nama, nomor telepon, dan alamat wajib diisi.",
+  INVALID_ZONE: "Pilih area pengiriman.",
+  ITEM_UNAVAILABLE: "Ada menu di keranjang yang sudah habis atau dihapus. Periksa keranjangmu.",
+  PRICE_CHANGED: "Harga atau ongkir baru saja berubah. Kosongkan keranjang dan pilih ulang menumu.",
+  EMPTY_CART: "Keranjang masih kosong.",
+};
+
+export async function placeOrder(input: unknown): Promise<{ token: string } | { error: string }> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { error: "Data pesanan tidak valid. Periksa kembali isianmu." };
+  if (parsed.data.type === "delivery" && !/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone ?? "")) {
+    return { error: "Nomor telepon tidak valid." };
+  }
+  const { data, error } = await createAdminClient().rpc("create_order", { p: parsed.data });
+  if (error) {
+    const known = messages[error.message];
+    if (!known) console.error("create_order:", error);
+    return { error: known ?? "Pesanan gagal dikirim. Coba lagi sebentar." };
+  }
+  return { token: (data as { token: string }).token };
+}

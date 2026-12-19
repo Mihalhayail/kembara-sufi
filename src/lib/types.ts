@@ -1,0 +1,32 @@
+export type OrderType = "dine_in" | "takeaway" | "delivery";
+export type OrderStatus = "pending" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+
+export type Category = {
+  id: string; slug: string; name: string; kind: "food" | "drink"; note: string | null; sort_order: number;
+};
+export type Variant = {
+  id: string; name: string; price_egp: number; price_idr: number; is_available: boolean; sort_order: number;
+};
+export type MenuItem = {
+  id: string; category_id: string; name: string; description: string | null; image_url: string | null;
+  is_available: boolean; sort_order: number; menu_variants: Variant[];
+};
+export type Zone = {
+  id: string; name: string; fee_egp: number | null; fee_idr: number | null; is_active: boolean; sort_order: number;
+};
+export type Settings = { restaurant_name: string; payment_info: string; egp_to_idr: number };
+export type TableRow = { id: string; code: string; label: string; is_active: boolean };
+
+export type OrderItem = {
+  id: string; item_name: string; variant_name: string;
+  unit_price_egp: number; unit_price_idr: number; quantity: number; note: string | null;
+};
+export type Order = {
+  id: string; order_number: string; type: OrderType; status: OrderStatus;
+  table_id: string | null; table_label: string | null;
+  customer_name: string | null; customer_phone: string | null;
+  delivery_address: string | null; delivery_zone: string | null;
+  delivery_fee_egp: number | null; delivery_fee_idr: number | null; note: string | null;
+  subtotal_egp: number; subtotal_idr: number; total_egp: number; total_idr: number;
+  created_at: string; order_items: OrderItem[];
+};

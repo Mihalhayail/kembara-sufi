@@ -1,0 +1,159 @@
+"use client";
+import { useState } from "react";
+import { Bell, BellOff, Printer } from "lucide-react";
+import { setDeliveryFee, setOrderStatus } from "@/app/actions/admin";
+import { createClient } from "@/lib/supabase/client";
+import { dateTime, egp, idr, statusLabel, typeLabel } from "@/lib/format";
+import type { Order, OrderStatus, OrderType } from "@/lib/types";
+import { useLive } from "./useLive";
+
+const next: Partial<Record<OrderStatus, OrderStatus>> = {
+  pending: "accepted", accepted: "preparing", preparing: "ready", ready: "completed",
+};
+let audio: AudioContext | null = null;
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.connect(g); g.connect(audio.destination);
+  o.frequency.value = 880; g.gain.value = 0.2;
+  o.start(); o.stop(audio.currentTime + 0.5);
+}
+
+export default function OrdersBoard({ rate }: { rate: number }) {
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [status, setStatus] = useState<OrderStatus | "active" | "all">("active");
+  const [type, setType] = useState<OrderType | "all">("all");
+  const [table, setTable] = useState("all");
+  const [tables, setTables] = useState<string[]>([]);
+  const [sound, setSound] = useState(false);
+  const [error, setError] = useState("");
+  const [filtersRev, setRev] = useState(0);
+
+  async function load() {
+    const db = createClient();
+    let q = db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(200);
+    const f = current.value;
+    if (f.status === "active") q = q.in("status", ["pending", "accepted", "preparing", "ready"]);
+    else if (f.status !== "all") q = q.eq("status", f.status);
+    if (f.type !== "all") q = q.eq("type", f.type);
+    if (f.table !== "all") q = q.eq("table_label", f.table);
+    const [o, t] = await Promise.all([q, db.from("restaurant_tables").select("label").order("label")]);
+    if (o.error) { setError("Gagal memuat pesanan. Periksa koneksi."); return; }
+    if (f !== current.value) return;
+    setError((e) => (e.startsWith("Gagal memuat") ? "" : e));
+    setOrders(o.data as Order[]);
+    if (t.data) setTables(t.data.map((x) => x.label as string));
+  }
+  const [current] = useState(() => ({ value: { status, type, table } as { status: typeof status; type: typeof type; table: string } }));
+  function filter(patch: Partial<typeof current.value>) {
+    current.value = { ...current.value, ...patch };
+    setStatus(current.value.status); setType(current.value.type); setTable(current.value.table);
+    setRev(filtersRev + 1);
+    load();
+  }
+  useLive(load, beep);
+
+  async function change(o: Order, s: OrderStatus) {
+    if (s === "cancelled" && !confirm(`Batalkan pesanan ${o.order_number}?`)) return;
+    setError("");
+    const r = await setOrderStatus(o.id, s);
+    if (r.error) setError(r.error);
+    load();
+  }
+
+  return (
+    <>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="font-display text-2xl">Pesanan</h1>
+        <button className="btn-line" onClick={() => {
+          if (sound) { audio?.close(); audio = null; } else { audio = new AudioContext(); beep(); }
+          setSound(!sound);
+        }}>{sound ? <Bell size={16} /> : <BellOff size={16} />} Suara {sound ? "aktif" : "mati"}</button>
+      </div>
+      <div className="mb-4 grid grid-cols-3 gap-2">
+        <select className="field !text-sm" aria-label="Filter status" value={status} onChange={(e) => filter({ status: e.target.value as typeof status })}>
+          <option value="active">Aktif</option><option value="all">Semua status</option>
+          {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className="field !text-sm" aria-label="Filter jenis" value={type} onChange={(e) => filter({ type: e.target.value as typeof type })}>
+          <option value="all">Semua jenis</option>
+          {Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className="field !text-sm" aria-label="Filter meja" value={table} onChange={(e) => filter({ table: e.target.value })}>
+          <option value="all">Semua meja</option>
+          {tables.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </div>
+      {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+      {orders === null ? <p className="text-sm text-neutral-500">Memuat…</p>
+        : !orders.length ? <p className="py-16 text-center text-sm text-neutral-500">Tidak ada pesanan.</p>
+        : (
+          <div className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {orders.map((o) => (
+              <article key={o.id} data-testid="order-card" className={`card ${o.status === "pending" ? "!border-gold" : ""}`}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="font-semibold">{o.order_number}</p>
+                    <p className="text-xs text-neutral-500">{dateTime(o.created_at)}</p>
+                  </div>
+                  <span className="rounded-full bg-gold-soft px-3 py-1 text-xs font-semibold text-gold-dark">{statusLabel[o.status]}</span>
+                </div>
+                <p className="mt-2 text-sm font-medium">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}</p>
+                {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
+                {o.customer_phone && <a className="block text-sm underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>}
+                {o.delivery_address && <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{o.delivery_zone}: {o.delivery_address}</p>}
+                <ul className="mt-3 space-y-2 border-t border-neutral-100 pt-3 text-sm">
+                  {o.order_items.map((i) => (
+                    <li key={i.id}>
+                      <div className="flex justify-between gap-2">
+                        <span><b>{i.quantity}×</b> {i.item_name}{i.variant_name && ` (${i.variant_name})`}</span>
+                        <span className="shrink-0">{egp(i.unit_price_egp * i.quantity)}</span>
+                      </div>
+                      <p className="text-xs text-neutral-500">@ {egp(i.unit_price_egp)} / {idr(i.unit_price_idr)}</p>
+                      {i.note && <p className="text-xs text-red-700">Catatan: {i.note}</p>}
+                    </li>
+                  ))}
+                </ul>
+                {o.note && <p className="mt-2 rounded-lg bg-neutral-50 p-2 text-xs">Catatan pesanan: {o.note}</p>}
+                {o.type === "delivery" && !["completed", "cancelled"].includes(o.status) && (
+                  <FeeForm key={`${o.id}-${o.delivery_fee_egp}`} order={o} rate={rate} onSaved={load} onError={setError} />
+                )}
+                {o.type === "delivery" && (
+                  <p className="mt-2 text-xs">Ongkir: {o.delivery_fee_egp === null ? <b className="text-red-700">belum diisi</b> : `${egp(o.delivery_fee_egp)} / ${idr(o.delivery_fee_idr!)}`}</p>
+                )}
+                <div className="mt-3 flex items-end justify-between border-t border-neutral-100 pt-3">
+                  <span className="text-xs text-neutral-500">Total</span>
+                  <span className="text-right"><b>{egp(o.total_egp)}</b><span className="block text-xs text-neutral-500">{idr(o.total_idr)}</span></span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {next[o.status] && <button className="btn-dark flex-1 !px-3" onClick={() => change(o, next[o.status]!)}>→ {statusLabel[next[o.status]!]}</button>}
+                  {next[o.status] && <button className="btn-line !px-3 !text-red-700" onClick={() => change(o, "cancelled")}>Cancel</button>}
+                  <a className="btn-line w-full" target="_blank" href={`/admin/receipt/${o.id}`}><Printer size={16} /> Print Receipt</a>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+    </>
+  );
+}
+
+function FeeForm({ order, rate, onSaved, onError }: { order: Order; rate: number; onSaved: () => void; onError: (m: string) => void }) {
+  const [e, setE] = useState(order.delivery_fee_egp?.toString() ?? "");
+  const [i, setI] = useState(order.delivery_fee_idr?.toString() ?? "");
+  return (
+    <details className="mt-2 text-xs">
+      <summary className="cursor-pointer py-1 text-gold-dark">Isi / ubah ongkir</summary>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label>EGP<input className="field !text-sm" type="number" min="0" step="0.01" aria-label="Ongkir EGP" value={e}
+          onChange={(ev) => { setE(ev.target.value); setI(ev.target.value ? String(Math.round(Number(ev.target.value) * rate)) : ""); }} /></label>
+        <label>IDR<input className="field !text-sm" type="number" min="0" aria-label="Ongkir IDR" value={i} onChange={(ev) => setI(ev.target.value)} /></label>
+      </div>
+      <button className="btn-gold mt-2 w-full" disabled={e === "" || i === ""} onClick={async () => {
+        onError("");
+        const r = await setDeliveryFee(order.id, Number(e), Number(i));
+        if (r.error) onError(r.error); else onSaved();
+      }}>Simpan ongkir</button>
+    </details>
+  );
+}

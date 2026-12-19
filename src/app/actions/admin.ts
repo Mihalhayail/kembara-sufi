@@ -1,0 +1,184 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAdmin, requireStaff } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+type Result = { error?: string };
+const fail = (e: { message: string } | null, msg: string): Result => {
+  if (!e) return {};
+  console.error(msg, e);
+  return { error: msg };
+};
+const id = z.uuid();
+const egp = z.number().min(0).max(1_000_000);
+const idr = z.number().int().min(0).max(1_000_000_000);
+
+export async function signIn(_: Result, form: FormData): Promise<Result> {
+  const db = await createClient();
+  const { error } = await db.auth.signInWithPassword({
+    email: String(form.get("email") ?? ""), password: String(form.get("password") ?? ""),
+  });
+  if (error) return { error: "Email atau password salah." };
+  redirect("/admin");
+}
+
+export async function signOut() {
+  const db = await createClient();
+  await db.auth.signOut();
+  redirect("/admin/login");
+}
+
+// ---------- Pesanan (admin & kasir) ----------
+export async function setOrderStatus(orderId: string, status: string): Promise<Result> {
+  const { db } = await requireStaff();
+  const s = z.enum(["accepted", "preparing", "ready", "completed", "cancelled"]).safeParse(status);
+  if (!s.success || !id.safeParse(orderId).success) return { error: "Status tidak valid." };
+  const { error } = await db.from("orders").update({ status: s.data }).eq("id", orderId);
+  return fail(error, "Gagal mengubah status. Mungkin sudah diubah kasir lain; muat ulang halaman.");
+}
+
+export async function setDeliveryFee(orderId: string, feeEgp: number, feeIdr: number): Promise<Result> {
+  const { db } = await requireStaff();
+  if (!id.safeParse(orderId).success || !egp.safeParse(feeEgp).success || !idr.safeParse(feeIdr).success) return { error: "Ongkir tidak valid." };
+  const { error } = await db.rpc("set_delivery_fee", { p_order: orderId, p_egp: feeEgp, p_idr: feeIdr });
+  return fail(error, "Gagal menyimpan ongkir.");
+}
+
+export async function logPrint(orderId: string, paper: string) {
+  const { db } = await requireStaff();
+  const { error } = await db.from("print_logs").insert({ order_id: orderId, paper });
+  return fail(error, "Gagal mencatat log cetak.");
+}
+
+// ---------- Menu (admin) ----------
+const itemSchema = z.object({
+  id: id.optional(),
+  category_id: id,
+  name: z.string().trim().min(1).max(150),
+  description: z.string().trim().max(500).nullable(),
+  image_url: z.url().nullable(),
+  is_available: z.boolean(),
+  variants: z.array(z.object({
+    id: id.optional(),
+    name: z.string().trim().max(80),
+    price_egp: egp, price_idr: idr,
+    is_available: z.boolean(),
+  })).min(1).refine((v) => new Set(v.map((x) => x.name.toLowerCase())).size === v.length),
+});
+
+export async function saveMenuItem(input: unknown): Promise<Result> {
+  const { db } = await requireAdmin();
+  const p = itemSchema.safeParse(input);
+  if (!p.success) return { error: "Periksa isian: nama wajib, harga harus angka, dan nama variasi tidak boleh sama." };
+  const { id: itemId, variants, ...fields } = p.data;
+
+  let target = itemId;
+  if (target) {
+    const { error } = await db.from("menu_items").update(fields).eq("id", target);
+    if (error) return fail(error, "Gagal menyimpan menu.");
+    const keep = variants.flatMap((v) => (v.id ? [v.id] : []));
+    let del = db.from("menu_variants").delete().eq("menu_item_id", target);
+    if (keep.length) del = del.not("id", "in", `(${keep.join(",")})`);
+    const r = await del;
+    if (r.error) return fail(r.error, "Gagal menghapus variasi.");
+  } else {
+    const { data, error } = await db.from("menu_items").insert({ ...fields, sort_order: 10000 }).select("id").single();
+    if (error) return fail(error, "Gagal menambah menu.");
+    target = data.id as string;
+  }
+  for (const [i, v] of variants.entries()) {
+    const row = { ...v, menu_item_id: target, sort_order: i + 1 };
+    const { error } = v.id
+      ? await db.from("menu_variants").update(row).eq("id", v.id).eq("menu_item_id", target)
+      : await db.from("menu_variants").insert(row);
+    if (error) return fail(error, "Gagal menyimpan variasi.");
+  }
+  revalidatePath("/admin/menu");
+  return {};
+}
+
+export async function deleteMenuItem(itemId: string): Promise<Result> {
+  const { db } = await requireAdmin();
+  // RLS select menyembunyikan baris is_deleted, jadi hapus permanen.
+  // Riwayat pesanan aman: order_items menyimpan salinan nama & harga.
+  const { error } = await db.from("menu_items").delete().eq("id", id.parse(itemId));
+  revalidatePath("/admin/menu");
+  return fail(error, "Gagal menghapus menu.");
+}
+
+// ---------- Meja (admin) ----------
+export async function addTable(label: string, code: string): Promise<Result> {
+  const { db } = await requireAdmin();
+  const p = z.object({
+    label: z.string().trim().min(1).max(60), code: z.string().trim().regex(/^[A-Za-z0-9_-]{3,64}$/),
+  }).safeParse({ label, code });
+  if (!p.success) return { error: "Kode hanya boleh huruf, angka, _ atau - (minimal 3 karakter)." };
+  const { error } = await db.from("restaurant_tables").insert(p.data);
+  revalidatePath("/admin/tables");
+  if (error?.code === "23505") return { error: "Kode meja itu sudah dipakai." };
+  return fail(error, "Gagal menambah meja.");
+}
+
+export async function setTableActive(tableId: string, active: boolean): Promise<Result> {
+  const { db } = await requireAdmin();
+  const { error } = await db.from("restaurant_tables").update({ is_active: active }).eq("id", id.parse(tableId));
+  revalidatePath("/admin/tables");
+  return fail(error, "Gagal mengubah meja.");
+}
+
+export async function deleteTable(tableId: string): Promise<Result> {
+  const { db } = await requireAdmin();
+  const { error } = await db.from("restaurant_tables").delete().eq("id", id.parse(tableId));
+  revalidatePath("/admin/tables");
+  return fail(error, "Gagal menghapus meja.");
+}
+
+// ---------- Pengaturan (admin) ----------
+export async function saveSettings(input: unknown): Promise<Result> {
+  const { db } = await requireAdmin();
+  const p = z.object({
+    restaurant_name: z.string().trim().min(1).max(100),
+    payment_info: z.string().trim().max(2000),
+    egp_to_idr: z.number().positive().max(1_000_000),
+  }).safeParse(input);
+  if (!p.success) return { error: "Nama restoran wajib diisi dan kurs harus lebih dari 0." };
+  const { error } = await db.from("settings").update(p.data).eq("id", 1);
+  revalidatePath("/admin/settings");
+  return fail(error, "Gagal menyimpan pengaturan.");
+}
+
+export async function saveZone(input: unknown): Promise<Result> {
+  const { db } = await requireAdmin();
+  const p = z.object({
+    id: id.optional(), name: z.string().trim().min(1).max(100),
+    fee_egp: egp.nullable(), fee_idr: idr.nullable(), is_active: z.boolean(),
+  }).refine((z) => (z.fee_egp === null) === (z.fee_idr === null)).safeParse(input);
+  if (!p.success) return { error: "Isi kedua harga ongkir (EGP dan IDR), atau kosongkan keduanya untuk tarif aktual." };
+  const { id: zoneId, ...fields } = p.data;
+  const { error } = zoneId
+    ? await db.from("delivery_zones").update(fields).eq("id", zoneId)
+    : await db.from("delivery_zones").insert({ ...fields, sort_order: 100 });
+  revalidatePath("/admin/settings");
+  return fail(error, "Gagal menyimpan area pengiriman.");
+}
+
+export async function deleteZone(zoneId: string): Promise<Result> {
+  const { db } = await requireAdmin();
+  const { error } = await db.from("delivery_zones").delete().eq("id", id.parse(zoneId));
+  revalidatePath("/admin/settings");
+  return fail(error, "Gagal menghapus area pengiriman.");
+}
+
+export async function savePrices(rows: unknown): Promise<Result> {
+  const { db } = await requireAdmin();
+  const p = z.array(z.object({ id, price_egp: egp, price_idr: idr })).max(1000).safeParse(rows);
+  if (!p.success) return { error: "Semua harga harus berupa angka (IDR tanpa desimal)." };
+  for (const r of p.data) {
+    const { error } = await db.from("menu_variants").update({ price_egp: r.price_egp, price_idr: r.price_idr }).eq("id", r.id);
+    if (error) return fail(error, "Sebagian harga gagal disimpan. Muat ulang dan periksa.");
+  }
+  revalidatePath("/admin/settings");
+  return {};
+}
