@@ -38,7 +38,7 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
       </div>
       <div ref={ref} data-testid="receipt"
         className={`mx-auto bg-white font-mono leading-snug text-black ${paper === "58mm" ? "w-[58mm] px-[4mm] py-[3mm] text-[10px]" : "w-[80mm] px-[5mm] py-[4mm] text-[12px]"}`}>
-        <p className="text-center text-[1.3em] font-bold uppercase">{name}</p>
+        <p className="text-center text-[1.3em] font-bold uppercase">DAPUR KEMBARA SUFI</p>
         <p className="text-center">Alamat: 60 Jl. Abou Hayan Al Tawhid, Hay Sabi' </p>
         <p className="text-center">No. HP: +20 155-437-3075</p>
         {o.status === "cancelled" && <p className="mt-1 text-center font-bold">*** DIBATALKAN ***</p>}
