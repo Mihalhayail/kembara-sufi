@@ -1,4 +1,4 @@
-export type Paper = "48mm" | "80mm";
+export type Paper = "58mm" | "80mm";
 
 /**
  * Titik integrasi printer. Saat ini hanya ada driver browser (window.print()).

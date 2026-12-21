@@ -120,7 +120,7 @@ create table public.print_logs (
   id         uuid primary key default gen_random_uuid(),
   order_id   uuid not null references public.orders(id) on delete cascade,
   user_id    uuid references auth.users(id) on delete set null default auth.uid(),
-  paper      text not null check (paper in ('48mm', '80mm')),
+  paper      text not null check (paper in ('58mm', '80mm')),
   method     text not null default 'browser',
   created_at timestamptz not null default now()
 );

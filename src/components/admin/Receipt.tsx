@@ -11,7 +11,7 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
   const [error, setError] = useState("");
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    try { if (localStorage.getItem("ks-paper") === "48mm") setPaper("48mm"); } catch {}
+    try { if (localStorage.getItem("ks-paper") === "58mm") setPaper("58mm"); } catch {}
   }, []);
   function choose(p: Paper) {
     setPaper(p);
@@ -30,14 +30,14 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
   return (
     <div className="min-h-dvh bg-neutral-100 p-4 print:min-h-0 print:bg-white print:p-0">
       <div className="mx-auto mb-4 flex max-w-sm flex-wrap justify-center gap-2 print:hidden">
-        {(["48mm", "80mm"] as const).map((p) => (
+        {(["58mm", "80mm"] as const).map((p) => (
           <button key={p} className={paper === p ? "btn-dark" : "btn-line"} onClick={() => choose(p)}>{p}</button>
         ))}
         <button className="btn-gold" onClick={print}><Printer size={16} /> Print Receipt</button>
         {error && <p className="w-full text-center text-xs text-red-700">{error}</p>}
       </div>
       <div ref={ref} data-testid="receipt"
-        className={`mx-auto bg-white font-mono leading-snug text-black ${paper === "48mm" ? "w-[48mm] px-[4mm] py-[3mm] text-[10px]" : "w-[80mm] px-[5mm] py-[4mm] text-[12px]"}`}>
+        className={`mx-auto bg-white font-mono leading-snug text-black ${paper === "58mm" ? "w-[58mm] px-[4mm] py-[3mm] text-[10px]" : "w-[80mm] px-[5mm] py-[4mm] text-[12px]"}`}>
         <p className="text-center text-[1.3em] font-bold uppercase">{name}</p>
         <p className="text-center">Alamat: 60 Jl. Abou Hayan Al Tawhid, Hay Sabi' </p>
         <p className="text-center">No. HP: +20 155-437-3075</p>
