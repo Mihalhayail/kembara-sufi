@@ -28,6 +28,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    2. `supabase/migrations/0002_security.sql` — RLS, hak akses, bucket foto, realtime
    3. `supabase/migrations/0003_seed_menu.sql` — 12 kategori, 105 menu, 172 harga, 2 area delivery
    4. `supabase/migrations/0004_order_history_delete.sql` — izinkan admin menghapus pesanan selesai atau dibatalkan
+   5. `supabase/migrations/0005_dashboard_sales_stats.sql` — statistik pesanan dan penjualan per periode serta kategori
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).

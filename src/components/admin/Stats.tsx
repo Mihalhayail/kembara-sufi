@@ -1,40 +1,161 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { egp, idr } from "@/lib/format";
+import type { OrderType } from "@/lib/types";
 import { useLive } from "./useLive";
 
-type S = { today: number; pending: number; processing: number; completed: number; sales_egp: number; sales_idr: number };
+type Period = "today" | "yesterday" | "date" | "week" | "month" | "all";
+type Totals = {
+  total_orders: number;
+  pending: number;
+  processing: number;
+  completed: number;
+  sales_egp: number;
+  sales_idr: number;
+};
+type CategoryStats = Totals & { type: OrderType };
+type StatsData = Totals & { by_type: CategoryStats[] };
+
+const periods: Record<Period, string> = {
+  today: "Hari ini",
+  yesterday: "Kemarin",
+  date: "Tanggal tertentu",
+  week: "Minggu ini",
+  month: "Bulan ini",
+  all: "Semua hari",
+};
+const categories: Record<OrderType, string> = {
+  dine_in: "Dine-in",
+  takeaway: "Take Away",
+  delivery: "Delivery",
+};
+const emptyTotals: Totals = {
+  total_orders: 0,
+  pending: 0,
+  processing: 0,
+  completed: 0,
+  sales_egp: 0,
+  sales_idr: 0,
+};
+
+function cairoToday() {
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  if (!year || !month || !day) throw new Error("Tidak dapat menentukan tanggal Kairo.");
+  return `${year}-${month}-${day}`;
+}
 
 export default function Stats() {
-  const [s, setS] = useState<S | null>(null);
+  const [period, setPeriod] = useState<Period>("today");
+  const [date, setDate] = useState(cairoToday);
+  const [type, setType] = useState<OrderType | "all">("all");
+  const [stats, setStats] = useState<StatsData | null>(null);
   const [error, setError] = useState(false);
-  useLive(async () => {
-    const { data, error } = await createClient().rpc("dashboard_stats");
-    setError(!!error);
-    if (!error) setS(data as S);
-  });
-  const cards = [
-    ["Pesanan hari ini", s?.today], ["Pesanan baru", s?.pending],
-    ["Sedang diproses", s?.processing], ["Selesai hari ini", s?.completed],
-  ];
+  const firstFilterEffect = useRef(true);
+  const request = useRef(0);
+
+  const load = useCallback(async () => {
+    const requestId = ++request.current;
+    if (period === "date" && !date) {
+      setStats(null);
+      return;
+    }
+    const { data, error: queryError } = await createClient().rpc("dashboard_sales_stats", {
+      p_period: period,
+      p_date: period === "date" ? date : null,
+    });
+    if (requestId !== request.current) return;
+    if (queryError || !data) {
+      setError(true);
+      setStats(null);
+      return;
+    }
+    setError(false);
+    setStats(data as StatsData);
+  }, [period, date]);
+
+  useLive(load);
+  useEffect(() => {
+    if (firstFilterEffect.current) {
+      firstFilterEffect.current = false;
+      return;
+    }
+    void load();
+  }, [load]);
+
+  const summary: Totals | null = stats
+    ? type === "all" ? stats : stats.by_type.find((category) => category.type === type) ?? emptyTotals
+    : null;
+  const summaryCards = [
+    ["Total pesanan", summary?.total_orders],
+    ["Pesanan baru", summary?.pending],
+    ["Sedang diproses", summary?.processing],
+    ["Pesanan selesai", summary?.completed],
+  ] as const;
+  const categoryTypes: OrderType[] = ["dine_in", "takeaway", "delivery"];
+  const periodTitle = period === "date" && date ? `Tanggal ${date}` : periods[period];
+
   return (
     <>
-      <h1 className="mb-4 font-display text-2xl">Dashboard</h1>
-      {error && <p className="mb-3 text-sm text-red-700">Gagal memuat data. Mencoba lagi otomatis…</p>}
+      <h1 className="mb-4 font-display text-2xl">Dashboard Pesanan & Penjualan</h1>
+      <div className="card mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="text-sm">Periode
+          <select className="field mt-1 !text-sm" aria-label="Pilih periode" value={period} onChange={(e) => setPeriod(e.target.value as Period)}>
+            {Object.entries(periods).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {period === "date" && (
+          <label className="text-sm">Tanggal
+            <input className="field mt-1 !text-sm" aria-label="Pilih tanggal" type="date" value={date} max={cairoToday()} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        )}
+        <label className="text-sm">Kategori pesanan
+          <select className="field mt-1 !text-sm" aria-label="Filter kategori pesanan" value={type} onChange={(e) => setType(e.target.value as OrderType | "all")}>
+            <option value="all">Semua kategori</option>
+            {categoryTypes.map((category) => <option key={category} value={category}>{categories[category]}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="mb-3 text-xs text-neutral-500">Jumlah pesanan mencakup semua status; penjualan hanya menghitung pesanan selesai.</p>
+      {error && <p role="alert" className="mb-3 text-sm text-red-700">Gagal memuat data. Mencoba lagi otomatis…</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {cards.map(([label, v]) => (
+        {summaryCards.map(([label, value]) => (
           <div key={label} className="card">
             <p className="text-xs text-neutral-500">{label}</p>
-            <p data-testid={`stat-${label}`} className="mt-2 text-3xl font-semibold">{v ?? "–"}</p>
+            <p data-testid={`stat-${label}`} className="mt-2 text-3xl font-semibold">{value ?? "–"}</p>
           </div>
         ))}
         <div className="card col-span-2 !border-gold/30 !bg-gold-soft md:col-span-4">
-          <p className="text-xs text-gold-dark">Total penjualan hari ini (pesanan Completed, waktu Kairo)</p>
-          <p className="mt-2 text-3xl font-semibold">{s ? egp(s.sales_egp) : "–"}</p>
-          <p className="text-sm text-neutral-600">{s ? idr(s.sales_idr) : ""}</p>
+          <p className="text-xs text-gold-dark">Total penjualan {periodTitle} (pesanan selesai)</p>
+          <p className="mt-2 text-3xl font-semibold">{summary ? egp(summary.sales_egp) : "–"}</p>
+          <p className="text-sm text-neutral-600">{summary ? idr(summary.sales_idr) : ""}</p>
         </div>
       </div>
+      <section className="mt-6">
+        <h2 className="mb-3 font-display text-xl">Rincian kategori — {periodTitle}</h2>
+        <div className="grid gap-3 md:grid-cols-3">
+          {categoryTypes.map((category) => {
+            const result = stats?.by_type.find((item) => item.type === category) ?? { ...emptyTotals, type: category };
+            return (
+              <article key={category} className={`card ${type === category ? "!border-gold" : ""}`}>
+                <h3 className="font-semibold">{categories[category]}</h3>
+                <p className="mt-2 text-sm">Total pesanan: <b>{stats ? result.total_orders : "–"}</b></p>
+                <p className="text-sm">Selesai: <b>{stats ? result.completed : "–"}</b></p>
+                <p className="mt-2 font-semibold">{stats ? egp(result.sales_egp) : "–"}</p>
+                <p className="text-sm text-neutral-600">{stats ? idr(result.sales_idr) : ""}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
     </>
   );
 }
