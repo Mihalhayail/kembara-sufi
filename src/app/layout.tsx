@@ -4,6 +4,9 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Kembara Sufi",
   description: "Masakan khas Aceh & Indonesia di Kairo",
+  verification: {
+    google: "j_dxBDuzZPEj8EfuJuFmTMIw9jU66ytUwlxqV2R64A0",
+  },
   icons: {
     icon: "/icon.jpg",
     shortcut: "/favicon.ico",
