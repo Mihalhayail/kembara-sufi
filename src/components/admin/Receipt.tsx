@@ -25,7 +25,7 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
   }
   const Line = () => <div className="my-2 border-t border-dashed border-black" />;
   const Row = ({ a, b, bold }: { a: React.ReactNode; b: React.ReactNode; bold?: boolean }) => (
-    <div className={`flex justify-between gap-2 ${bold ? "font-bold" : ""}`}><span>{a}</span><span className="text-right">{b}</span></div>
+    <div className={`flex justify-between gap-2 ${bold ? "font-bold" : ""}`}><span className="min-w-0 flex-1 break-words">{a}</span><span className="shrink-0 text-right">{b}</span></div>
   );
   return (
     <div className="min-h-dvh bg-neutral-100 p-4 print:min-h-0 print:bg-white print:p-0">
@@ -37,7 +37,7 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
         {error && <p className="w-full text-center text-xs text-red-700">{error}</p>}
       </div>
       <div ref={ref} data-testid="receipt"
-        className={`mx-auto bg-white font-mono leading-snug text-black ${paper === "58mm" ? "w-[58mm] px-[4mm] py-[3mm] text-[10px]" : "w-[80mm] px-[5mm] py-[4mm] text-[12px]"}`}>
+        className={`mx-auto bg-white py-[1mm] font-mono leading-snug text-black ${paper === "58mm" ? "w-[58mm] px-[4mm] text-[10px]" : "w-[72mm] px-[2mm] text-[12px]"}`}>
         <p className="text-center text-[1.3em] font-bold uppercase">DAPUR KEMBARA SUFI</p>
         <p className="text-center">Alamat: 60 Jl. Abou Hayan Al Tawhid, Hay Sabi' </p>
         <p className="text-center">No. HP: +20 155-437-3075</p>

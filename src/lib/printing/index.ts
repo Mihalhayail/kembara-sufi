@@ -16,10 +16,18 @@ export interface ReceiptPrinter {
 const browserPrinter: ReceiptPrinter = {
   method: "browser",
   async print(element, paper) {
-    // Tinggi halaman mengikuti panjang struk, lebar mengikuti kertas.
-    const mm = Math.ceil((element.getBoundingClientRect().height * 25.4) / 96) + 8;
+    const mm = Math.max(1, Math.ceil((element.getBoundingClientRect().height * 25.4) / 96));
     const style = document.createElement("style");
-    style.textContent = `@page { size: ${paper} ${Math.max(mm, 90)}mm; margin: 0; }`;
+    style.textContent = `@page { size: ${paper} ${mm}mm; margin: 0; }
+      @media print {
+        html, body {
+          width: ${paper};
+          height: auto !important;
+          min-height: 0 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+      }`;
     document.head.appendChild(style);
     try { window.print(); } finally { style.remove(); }
   },
