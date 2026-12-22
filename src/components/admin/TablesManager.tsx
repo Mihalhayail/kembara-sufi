@@ -70,6 +70,7 @@ function Qr({ url, name }: { url: string; name: string }) {
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={`QR ${name}`} className="mx-auto my-2 w-48" />
+      <a className="btn-gold my-2 w-full !text-xs print:hidden" href={url} target="_blank" rel="noopener noreferrer">Buka menu meja ini</a>
       <p className="break-all text-[10px] text-neutral-400">{url}</p>
       <a className="btn-line my-2 !text-xs print:hidden" href={src} download={`QR-${name}.png`}><Download size={15} /> Unduh PNG</a>
     </>
