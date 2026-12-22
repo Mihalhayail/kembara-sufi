@@ -8,6 +8,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const links = [
     ["/admin", "Dashboard"], ["/admin/orders", "Pesanan"],
     ...(role === "admin" ? [["/admin/menu", "Menu"], ["/admin/tables", "Meja & QR"], ["/admin/settings", "Pengaturan"]] : []),
+    ...(role === "cashier" ? [["/admin/settings", "Petugas Delivery"]] : []),
   ];
   return (
     <div className="min-h-dvh bg-neutral-50">

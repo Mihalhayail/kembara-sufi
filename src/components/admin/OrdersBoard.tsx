@@ -143,6 +143,14 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
                 {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
                 {o.customer_phone && <a className="block text-sm underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>}
                 {o.delivery_address && <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{o.delivery_zone}: {o.delivery_address}</p>}
+                {o.type === "delivery" && (
+                  <div className="mt-2 rounded-lg bg-neutral-50 p-2 text-sm">
+                    <p className="font-medium">Petugas delivery: {o.delivery_staff_name?.trim() || "Petugas belum ditentukan"}</p>
+                    {o.delivery_staff_phone?.trim()
+                      ? <a className="text-xs underline" href={`tel:${o.delivery_staff_phone.replace(/[^\d+]/g, "")}`}>{o.delivery_staff_phone}</a>
+                      : <p className="text-xs text-neutral-500">Nomor petugas belum tersedia.</p>}
+                  </div>
+                )}
                 <ul className="mt-3 space-y-2 border-t border-neutral-100 pt-3 text-sm">
                   {o.order_items.map((i) => (
                     <li key={i.id}>

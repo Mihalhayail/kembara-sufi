@@ -14,6 +14,9 @@ export type MenuItem = {
 export type Zone = {
   id: string; name: string; fee_egp: number | null; fee_idr: number | null; is_active: boolean; sort_order: number;
 };
+export type DeliveryStaffAssignment = {
+  delivery_zone_id: string; staff_name: string | null; staff_phone: string | null; is_active: boolean;
+};
 export type Settings = { restaurant_name: string; payment_info: string; egp_to_idr: number };
 export type TableRow = { id: string; code: string; label: string; is_active: boolean };
 
@@ -26,6 +29,7 @@ export type Order = {
   table_id: string | null; table_label: string | null;
   customer_name: string | null; customer_phone: string | null;
   delivery_address: string | null; delivery_zone: string | null;
+  delivery_staff_name: string | null; delivery_staff_phone: string | null;
   delivery_fee_egp: number | null; delivery_fee_idr: number | null; note: string | null;
   subtotal_egp: number; subtotal_idr: number; total_egp: number; total_idr: number;
   created_at: string; order_items: OrderItem[];

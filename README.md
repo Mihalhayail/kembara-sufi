@@ -18,7 +18,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | Pesanan realtime + struk | `/admin/orders` | Admin, kasir |
 | Kelola menu | `/admin/menu` | Admin |
 | Meja & QR Code | `/admin/tables` | Admin |
-| Pengaturan | `/admin/settings` | Admin |
+| Pengaturan | `/admin/settings` | Admin; kasir (petugas delivery saja) |
 
 ## 1. Menghubungkan Supabase
 
@@ -29,6 +29,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    3. `supabase/migrations/0003_seed_menu.sql` — 12 kategori, 105 menu, 172 harga, 2 area delivery
    4. `supabase/migrations/0004_order_history_delete.sql` — izinkan admin menghapus pesanan selesai atau dibatalkan
    5. `supabase/migrations/0005_dashboard_sales_stats.sql` — statistik pesanan dan penjualan per periode serta kategori
+   6. `supabase/migrations/0006_dashboard_delivery_breakdown.sql` — rincian dan filter tujuan delivery
+   7. `supabase/migrations/0007_delivery_staff_assignments.sql` — pengaturan petugas delivery dan snapshot kontak pada pesanan
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).
@@ -40,8 +42,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    select id, 'Owner', 'admin' from auth.users where email = 'emailkamu@contoh.com';
    ```
 
-   Untuk kasir, ulangi langkah 4–5 dengan `'cashier'` sebagai role. Kasir hanya melihat
-   Dashboard dan Pesanan.
+   Untuk kasir, ulangi langkah 4–5 dengan `'cashier'` sebagai role. Kasir melihat Dashboard,
+   Pesanan, dan halaman Petugas Delivery; pengaturan umum tetap khusus admin.
 6. **Database → Publications → `supabase_realtime`**: pastikan tabel `orders` tercentang
    (migration sudah mencoba menambahkannya).
 7. **Storage**: pastikan bucket `menu-images` ada dan berstatus Public.

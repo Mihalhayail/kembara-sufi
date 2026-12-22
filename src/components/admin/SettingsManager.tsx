@@ -1,22 +1,41 @@
 "use client";
 import { useState } from "react";
-import { deleteZone, savePrices, saveSettings, saveZone } from "@/app/actions/admin";
-import type { MenuItem, Settings, Zone } from "@/lib/types";
+import { deleteZone, saveDeliveryAssignment, savePrices, saveSettings, saveZone } from "@/app/actions/admin";
+import type { DeliveryStaffAssignment, MenuItem, Settings, Zone } from "@/lib/types";
 
-export default function SettingsManager({ settings, zones, items }: { settings: Settings; zones: Zone[]; items: MenuItem[] }) {
+export default function SettingsManager({ settings, zones, items, assignments, isAdmin }: {
+  settings?: Settings; zones: Zone[]; items?: MenuItem[]; assignments: DeliveryStaffAssignment[]; isAdmin: boolean;
+}) {
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="font-display text-2xl">Pengaturan</h1>
-      <General settings={settings} />
+      <h1 className="font-display text-2xl">{isAdmin ? "Pengaturan" : "Petugas Delivery"}</h1>
+      {isAdmin && settings && <General settings={settings} />}
+      {isAdmin && (
+        <section className="card">
+          <h2 className="font-semibold">Biaya pengiriman</h2>
+          <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
+          <div className="mt-3 space-y-3">
+            {zones.map((z) => <ZoneRow key={z.id} zone={z} />)}
+            <ZoneRow key={`new-${zones.length}`} />
+          </div>
+        </section>
+      )}
       <section className="card">
-        <h2 className="font-semibold">Biaya pengiriman</h2>
-        <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
+        <h2 className="font-semibold">Petugas delivery per tujuan</h2>
+        <p className="mt-1 text-xs text-neutral-500">Perubahan berlaku untuk pesanan baru. Nama dan nomor pada pesanan lama tetap tersimpan.</p>
+        <p className="mt-1 text-xs text-neutral-500">Jika petugas tidak aktif atau nomor HP kosong, notifikasi tetap tampil dengan keterangan fallback.</p>
         <div className="mt-3 space-y-3">
-          {zones.map((z) => <ZoneRow key={z.id} zone={z} />)}
-          <ZoneRow key={`new-${zones.length}`} />
+          {zones.map((zone) => (
+            <DeliveryStaffRow
+              key={zone.id}
+              zone={zone}
+              assignment={assignments.find((entry) => entry.delivery_zone_id === zone.id)}
+            />
+          ))}
+          {!zones.length && <p className="text-sm text-neutral-500">Belum ada tujuan pengiriman yang tersedia.</p>}
         </div>
       </section>
-      <Prices items={items} />
+      {isAdmin && items && <Prices items={items} />}
     </div>
   );
 }
@@ -67,6 +86,42 @@ function ZoneRow({ zone }: { zone?: Zone }) {
           const r = await deleteZone(zone.id);
           if (r.error) setMsg(r.error);
         }}>Hapus</button>}
+        <span className="text-xs text-neutral-500">{msg}</span>
+      </div>
+    </div>
+  );
+}
+
+function DeliveryStaffRow({ zone, assignment }: { zone: Zone; assignment?: DeliveryStaffAssignment }) {
+  const [name, setName] = useState(assignment?.staff_name ?? "");
+  const [phone, setPhone] = useState(assignment?.staff_phone ?? "");
+  const [active, setActive] = useState(assignment?.is_active ?? true);
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="rounded-xl border border-neutral-200 p-3" data-testid="delivery-staff-row">
+      <p className="mb-2 text-sm font-medium">{zone.name}{zone.is_active ? "" : " (nonaktif)"}</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="text-xs">Nama petugas
+          <input className="field !text-sm" aria-label={`Nama petugas ${zone.name}`} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="text-xs">Nomor telepon/HP
+          <input className="field !text-sm" type="tel" aria-label={`Nomor petugas ${zone.name}`} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </label>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <label className="flex min-h-10 items-center gap-2 text-xs">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Aktif untuk pesanan baru
+        </label>
+        <button type="button" className="btn-dark !text-xs" onClick={async () => {
+          setMsg("Menyimpan…");
+          const result = await saveDeliveryAssignment({
+            delivery_zone_id: zone.id,
+            staff_name: name,
+            staff_phone: phone,
+            is_active: active,
+          });
+          setMsg(result.error ?? "Tersimpan untuk pesanan baru.");
+        }}>Simpan petugas</button>
         <span className="text-xs text-neutral-500">{msg}</span>
       </div>
     </div>

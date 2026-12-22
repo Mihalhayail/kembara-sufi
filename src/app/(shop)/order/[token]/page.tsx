@@ -9,9 +9,9 @@ import type { Order } from "@/lib/types";
 export default async function OrderPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(token)) notFound();
-  // Hanya pemegang token acak ini yang bisa melihat pesanan. Telepon & alamat tidak diambil.
+  // Hanya pemegang token acak ini yang bisa melihat pesanan; telepon pelanggan tidak diambil.
   const { data } = await createAdminClient().from("orders")
-    .select("order_number, type, status, table_label, delivery_zone, delivery_fee_egp, delivery_fee_idr, total_egp, total_idr, created_at, order_items(id, item_name, variant_name, unit_price_egp, unit_price_idr, quantity, note)")
+    .select("order_number, type, status, table_label, delivery_zone, delivery_staff_name, delivery_staff_phone, delivery_fee_egp, delivery_fee_idr, total_egp, total_idr, created_at, order_items(id, item_name, variant_name, unit_price_egp, unit_price_idr, quantity, note)")
     .eq("public_token", token).maybeSingle();
   if (!data) notFound();
   const o = data as unknown as Order;
@@ -28,6 +28,15 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
       </p>
       <div className="card mt-6 text-sm">
         <p className="text-neutral-500">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}{o.delivery_zone && ` · ${o.delivery_zone}`} · {dateTime(o.created_at)}</p>
+        {o.type === "delivery" && (
+          <div className="mt-4 rounded-xl bg-gold-soft p-3">
+            <p className="font-semibold">Petugas delivery</p>
+            <p>{o.delivery_staff_name?.trim() || "Petugas belum ditentukan"}</p>
+            {o.delivery_staff_phone?.trim()
+              ? <a className="text-sm underline" href={`tel:${o.delivery_staff_phone.replace(/[^\d+]/g, "")}`}>{o.delivery_staff_phone}</a>
+              : <p className="text-xs text-neutral-600">Nomor petugas belum tersedia. Silakan hubungi restoran.</p>}
+          </div>
+        )}
         <ul className="mt-4 space-y-3">
           {o.order_items.map((i) => (
             <li key={i.id} className="flex justify-between gap-3">

@@ -15,7 +15,15 @@ type Totals = {
   sales_idr: number;
 };
 type CategoryStats = Totals & { type: OrderType };
-type StatsData = Totals & { by_type: CategoryStats[] };
+type DeliveryDestination = Totals & {
+  key: string;
+  name: string;
+  is_current: boolean;
+  is_active: boolean | null;
+  fee_egp: number | null;
+  fee_idr: number | null;
+};
+type StatsData = Totals & { by_type: CategoryStats[]; delivery_destinations: DeliveryDestination[] };
 
 const periods: Record<Period, string> = {
   today: "Hari ini",
@@ -57,6 +65,7 @@ export default function Stats() {
   const [period, setPeriod] = useState<Period>("today");
   const [date, setDate] = useState(cairoToday);
   const [type, setType] = useState<OrderType | "all">("all");
+  const [deliverySelection, setDeliverySelection] = useState<string[]>([]);
   const [stats, setStats] = useState<StatsData | null>(null);
   const [error, setError] = useState(false);
   const firstFilterEffect = useRef(true);
@@ -73,7 +82,7 @@ export default function Stats() {
       p_date: period === "date" ? date : null,
     });
     if (requestId !== request.current) return;
-    if (queryError || !data) {
+    if (queryError || !data || !Array.isArray((data as StatsData).delivery_destinations)) {
       setError(true);
       setStats(null);
       return;
@@ -91,8 +100,20 @@ export default function Stats() {
     void load();
   }, [load]);
 
+  const deliverySummary = stats?.delivery_destinations
+    .filter((destination) => deliverySelection.length === 0 || deliverySelection.includes(destination.key))
+    .reduce<Totals>((total, destination) => ({
+      total_orders: total.total_orders + destination.total_orders,
+      pending: total.pending + destination.pending,
+      processing: total.processing + destination.processing,
+      completed: total.completed + destination.completed,
+      sales_egp: total.sales_egp + destination.sales_egp,
+      sales_idr: total.sales_idr + destination.sales_idr,
+    }), { ...emptyTotals }) ?? null;
   const summary: Totals | null = stats
-    ? type === "all" ? stats : stats.by_type.find((category) => category.type === type) ?? emptyTotals
+    ? type === "all" ? stats
+      : type === "delivery" ? deliverySummary
+      : stats.by_type.find((category) => category.type === type) ?? emptyTotals
     : null;
   const summaryCards = [
     ["Total pesanan", summary?.total_orders],
@@ -124,6 +145,42 @@ export default function Stats() {
           </select>
         </label>
       </div>
+      {type === "delivery" && (
+        <details className="card mb-4">
+          <summary className="cursor-pointer text-sm font-semibold">
+            Tujuan delivery: {deliverySelection.length ? `${deliverySelection.length} dipilih` : "Semua tujuan"}
+          </summary>
+          <div className="mt-3 space-y-2">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <input type="radio" name="delivery-destination-filter" checked={deliverySelection.length === 0} onChange={() => setDeliverySelection([])} />
+              Semua tujuan
+            </label>
+            {stats?.delivery_destinations.map((destination) => (
+              <label key={destination.key} className="flex cursor-pointer flex-wrap items-center gap-2 border-t border-neutral-100 pt-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={deliverySelection.includes(destination.key)}
+                  onChange={(e) => setDeliverySelection((selected) => e.target.checked
+                    ? selected.includes(destination.key) ? selected : [...selected, destination.key]
+                    : selected.filter((key) => key !== destination.key))}
+                />
+                <span className="font-medium">
+                  {destination.name}{destination.is_current ? destination.is_active ? "" : " (nonaktif)" : " (riwayat)"}
+                </span>
+                <span className="text-xs text-neutral-500">
+                  {destination.is_current
+                    ? destination.fee_egp !== null && destination.fee_idr !== null
+                      ? `Tarif saat ini: ${egp(destination.fee_egp)} / ${idr(destination.fee_idr)}`
+                      : "Tarif ditentukan per pesanan"
+                    : "Tujuan tidak cocok dengan pengaturan saat ini"}
+                </span>
+              </label>
+            ))}
+            {!stats && <p className="text-sm text-neutral-500">Memuat tujuan delivery…</p>}
+            {stats && !stats.delivery_destinations.length && <p className="text-sm text-neutral-500">Belum ada tujuan delivery di pengaturan atau riwayat.</p>}
+          </div>
+        </details>
+      )}
       <p className="mb-3 text-xs text-neutral-500">Jumlah pesanan mencakup semua status; penjualan hanya menghitung pesanan selesai.</p>
       {error && <p role="alert" className="mb-3 text-sm text-red-700">Gagal memuat data. Mencoba lagi otomatis…</p>}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -156,6 +213,32 @@ export default function Stats() {
           })}
         </div>
       </section>
+      {type === "delivery" && (
+        <section className="mt-6">
+          <h2 className="mb-3 font-display text-xl">Rincian tujuan delivery — {periodTitle}</h2>
+          <p className="mb-3 text-xs text-neutral-500">Tarif ditampilkan dari pengaturan saat ini. Penjualan memakai nilai yang tersimpan pada transaksi, sehingga perubahan tarif tidak mengubah riwayat.</p>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {stats?.delivery_destinations.map((destination) => (
+              <article key={destination.key} className={`card ${deliverySelection.length === 0 || deliverySelection.includes(destination.key) ? "!border-gold" : ""}`}>
+                <h3 className="font-semibold">
+                  {destination.name}{destination.is_current ? destination.is_active ? "" : " (nonaktif)" : " (riwayat)"}
+                </h3>
+                {destination.is_current
+                  ? <p className="mt-1 text-xs text-neutral-500">
+                    {destination.fee_egp !== null && destination.fee_idr !== null
+                      ? `Tarif saat ini: ${egp(destination.fee_egp)} / ${idr(destination.fee_idr)}`
+                      : "Tarif ditentukan per pesanan"}
+                  </p>
+                  : <p className="mt-1 text-xs text-neutral-500">Nama tujuan lama atau tidak tersedia di pengaturan saat ini.</p>}
+                <p className="mt-3 text-sm">Total pesanan: <b>{destination.total_orders}</b></p>
+                <p className="text-sm">Selesai: <b>{destination.completed}</b></p>
+                <p className="mt-2 font-semibold">{egp(destination.sales_egp)}</p>
+                <p className="text-sm text-neutral-600">{idr(destination.sales_idr)}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

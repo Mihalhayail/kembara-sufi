@@ -177,6 +177,28 @@ export async function saveZone(input: unknown): Promise<Result> {
   return fail(error, "Gagal menyimpan area pengiriman.");
 }
 
+// ---------- Petugas delivery (admin & kasir) ----------
+export async function saveDeliveryAssignment(input: unknown): Promise<Result> {
+  const { db } = await requireStaff();
+  const p = z.object({
+    delivery_zone_id: id,
+    staff_name: z.string().trim().max(100),
+    staff_phone: z.string().trim().max(30),
+    is_active: z.boolean(),
+  }).safeParse(input);
+  if (!p.success) return { error: "Nama petugas atau nomor HP tidak valid." };
+  if (p.data.staff_phone && (!/^\+?[0-9 ()-]{7,30}$/.test(p.data.staff_phone) || !/[0-9]/.test(p.data.staff_phone))) {
+    return { error: "Nomor HP harus berisi 7–30 karakter dan setidaknya satu angka." };
+  }
+  const { error } = await db.from("delivery_staff_assignments").upsert({
+    ...p.data,
+    staff_name: p.data.staff_name || null,
+    staff_phone: p.data.staff_phone || null,
+  }, { onConflict: "delivery_zone_id" });
+  revalidatePath("/admin/settings");
+  return fail(error, "Gagal menyimpan petugas delivery.");
+}
+
 export async function deleteZone(zoneId: string): Promise<Result> {
   const { db } = await requireAdmin();
   const { error } = await db.from("delivery_zones").delete().eq("id", id.parse(zoneId));
