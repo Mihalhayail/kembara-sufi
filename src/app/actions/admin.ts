@@ -39,6 +39,19 @@ export async function setOrderStatus(orderId: string, status: string): Promise<R
   return fail(error, "Gagal mengubah status. Mungkin sudah diubah kasir lain; muat ulang halaman.");
 }
 
+export async function deleteOrder(orderId: string): Promise<Result> {
+  const { db } = await requireAdmin();
+  const parsedId = id.safeParse(orderId);
+  if (!parsedId.success) return { error: "ID pesanan tidak valid." };
+  const { data, error } = await db.from("orders").delete()
+    .eq("id", parsedId.data).in("status", ["completed", "cancelled"]).select("id").maybeSingle();
+  if (error) return fail(error, "Gagal menghapus riwayat pesanan.");
+  if (!data) return { error: "Pesanan tidak ditemukan atau statusnya belum selesai/dibatalkan." };
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin");
+  return {};
+}
+
 export async function setDeliveryFee(orderId: string, feeEgp: number, feeIdr: number): Promise<Result> {
   const { db } = await requireStaff();
   if (!id.safeParse(orderId).success || !egp.safeParse(feeEgp).success || !idr.safeParse(feeIdr).success) return { error: "Ongkir tidak valid." };

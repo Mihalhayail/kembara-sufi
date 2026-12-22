@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
-import { Bell, BellOff, Printer } from "lucide-react";
-import { setDeliveryFee, setOrderStatus } from "@/app/actions/admin";
+import { useEffect, useState } from "react";
+import { Bell, BellOff, Printer, Trash2 } from "lucide-react";
+import { deleteOrder, setDeliveryFee, setOrderStatus } from "@/app/actions/admin";
 import { createClient } from "@/lib/supabase/client";
 import { dateTime, egp, idr, statusLabel, typeLabel } from "@/lib/format";
 import type { Order, OrderStatus, OrderType } from "@/lib/types";
@@ -10,24 +10,54 @@ import { useLive } from "./useLive";
 const next: Partial<Record<OrderStatus, OrderStatus>> = {
   pending: "accepted", accepted: "preparing", preparing: "ready", ready: "completed",
 };
+const soundPreferenceKey = "kembara-sufi-orders-sound";
+const audioErrorMessage = "Browser memblokir suara otomatis. Klik tombol Suara untuk mengizinkan audio.";
 let audio: AudioContext | null = null;
-function beep() {
-  if (!audio) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.connect(g); g.connect(audio.destination);
-  o.frequency.value = 880; g.gain.value = 0.2;
-  o.start(); o.stop(audio.currentTime + 0.5);
+function beep(onAudioError: () => void) {
+  if (!audio || audio.state === "closed") audio = new AudioContext();
+  const context = audio;
+  const play = () => {
+    if (context.state === "closed") return;
+    const now = context.currentTime;
+    for (let ring = 0; ring < 2; ring++) {
+      for (let pulse = 0; pulse < 4; pulse++) {
+        const start = now + ring * 2.1 + pulse * 0.5;
+        for (const frequency of [440, 480]) {
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.frequency.value = frequency;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.35, start + 0.025);
+          gain.gain.setValueAtTime(0.35, start + 0.375);
+          gain.gain.linearRampToValueAtTime(0.0001, start + 0.4);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(start);
+          oscillator.stop(start + 0.4);
+        }
+      }
+    }
+  };
+  if (context.state === "suspended") {
+    void context.resume().then(play).catch(onAudioError);
+  } else {
+    play();
+  }
 }
 
-export default function OrdersBoard({ rate }: { rate: number }) {
+export default function OrdersBoard({ rate, canDelete }: { rate: number; canDelete: boolean }) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [status, setStatus] = useState<OrderStatus | "active" | "all">("active");
   const [type, setType] = useState<OrderType | "all">("all");
   const [table, setTable] = useState("all");
   const [tables, setTables] = useState<string[]>([]);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
   const [error, setError] = useState("");
   const [filtersRev, setRev] = useState(0);
+
+  useEffect(() => {
+    setSound(window.localStorage.getItem(soundPreferenceKey) !== "false");
+  }, []);
 
   async function load() {
     const db = createClient();
@@ -51,7 +81,7 @@ export default function OrdersBoard({ rate }: { rate: number }) {
     setRev(filtersRev + 1);
     load();
   }
-  useLive(load, beep);
+  useLive(load, () => { if (sound) beep(() => setError(audioErrorMessage)); });
 
   async function change(o: Order, s: OrderStatus) {
     if (s === "cancelled" && !confirm(`Batalkan pesanan ${o.order_number}?`)) return;
@@ -61,13 +91,24 @@ export default function OrdersBoard({ rate }: { rate: number }) {
     load();
   }
 
+  async function remove(o: Order) {
+    if (!confirm(`Hapus riwayat pesanan ${o.order_number}? Detail pesanan dan log cetak juga akan dihapus, statistik penjualan dapat berubah, dan tindakan ini tidak dapat dibatalkan.`)) return;
+    setError("");
+    const r = await deleteOrder(o.id);
+    if (r.error) setError(r.error);
+    else load();
+  }
+
   return (
     <>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="font-display text-2xl">Pesanan</h1>
         <button className="btn-line" onClick={() => {
-          if (sound) { audio?.close(); audio = null; } else { audio = new AudioContext(); beep(); }
-          setSound(!sound);
+          const enabled = !sound;
+          window.localStorage.setItem(soundPreferenceKey, String(enabled));
+          if (enabled) { audio = new AudioContext(); beep(() => setError(audioErrorMessage)); }
+          else { audio?.close(); audio = null; }
+          setSound(enabled);
         }}>{sound ? <Bell size={16} /> : <BellOff size={16} />} Suara {sound ? "aktif" : "mati"}</button>
       </div>
       <div className="mb-4 grid grid-cols-3 gap-2">
@@ -128,6 +169,9 @@ export default function OrdersBoard({ rate }: { rate: number }) {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {next[o.status] && <button className="btn-dark flex-1 !px-3" onClick={() => change(o, next[o.status]!)}>→ {statusLabel[next[o.status]!]}</button>}
                   {next[o.status] && <button className="btn-line !px-3 !text-red-700" onClick={() => change(o, "cancelled")}>Cancel</button>}
+                  {canDelete && status === "all" && ["completed", "cancelled"].includes(o.status) && (
+                    <button className="btn-line w-full !text-red-700" onClick={() => remove(o)}><Trash2 size={16} /> Hapus riwayat</button>
+                  )}
                   <a className="btn-line w-full" target="_blank" href={`/admin/receipt/${o.id}`}><Printer size={16} /> Print Receipt</a>
                 </div>
               </article>
