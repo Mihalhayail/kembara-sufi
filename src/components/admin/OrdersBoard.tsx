@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, BellOff, Printer, Trash2 } from "lucide-react";
 import { deleteOrder, setDeliveryFee, setOrderStatus } from "@/app/actions/admin";
 import { createClient } from "@/lib/supabase/client";
@@ -12,7 +12,43 @@ const next: Partial<Record<OrderStatus, OrderStatus>> = {
 };
 const soundPreferenceKey = "kembara-sufi-orders-sound";
 const audioErrorMessage = "Browser memblokir suara otomatis. Klik tombol Suara untuk mengizinkan audio.";
+const operationalTimeZone = "Africa/Cairo";
+const operationalDateFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: operationalTimeZone, year: "numeric", month: "2-digit", day: "2-digit",
+});
 let audio: AudioContext | null = null;
+type DateMode = "all" | "today" | "yesterday" | "specific";
+type Filters = {
+  status: OrderStatus | "active" | "all";
+  type: OrderType | "all";
+  table: string;
+  dateMode: DateMode;
+  selectedDate: string;
+};
+
+function dateInOperationalTimeZone(timestamp: number) {
+  const parts = operationalDateFormatter.formatToParts(timestamp);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function shiftDate(date: string, days: number) {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+function operationalDayStart(date: string) {
+  const target = Date.parse(`${date}T00:00:00Z`);
+  let low = target - 36 * 60 * 60 * 1000;
+  let high = target + 36 * 60 * 60 * 1000;
+  while (high - low > 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (dateInOperationalTimeZone(middle) >= date) high = middle;
+    else low = middle;
+  }
+  return new Date(high).toISOString();
+}
+
 function beep(onAudioError: () => void) {
   if (!audio || audio.state === "closed") audio = new AudioContext();
   const context = audio;
@@ -50,10 +86,11 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
   const [status, setStatus] = useState<OrderStatus | "active" | "all">("active");
   const [type, setType] = useState<OrderType | "all">("all");
   const [table, setTable] = useState("all");
+  const [dateMode, setDateMode] = useState<DateMode>("all");
+  const [selectedDate, setSelectedDate] = useState("");
   const [tables, setTables] = useState<string[]>([]);
   const [sound, setSound] = useState(true);
   const [error, setError] = useState("");
-  const [filtersRev, setRev] = useState(0);
 
   useEffect(() => {
     setSound(window.localStorage.getItem(soundPreferenceKey) !== "false");
@@ -62,23 +99,34 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
   async function load() {
     const db = createClient();
     let q = db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(200);
-    const f = current.value;
+    const f = current.current;
     if (f.status === "active") q = q.in("status", ["pending", "accepted", "preparing", "ready"]);
     else if (f.status !== "all") q = q.eq("status", f.status);
     if (f.type !== "all") q = q.eq("type", f.type);
     if (f.table !== "all") q = q.eq("table_label", f.table);
+    const today = dateInOperationalTimeZone(Date.now());
+    const date = f.dateMode === "today" ? today
+      : f.dateMode === "yesterday" ? shiftDate(today, -1)
+        : f.dateMode === "specific" ? f.selectedDate : "";
+    if (date) {
+      q = q.gte("created_at", operationalDayStart(date))
+        .lt("created_at", operationalDayStart(shiftDate(date, 1)));
+    }
     const [o, t] = await Promise.all([q, db.from("restaurant_tables").select("label").order("label")]);
     if (o.error) { setError("Gagal memuat pesanan. Periksa koneksi."); return; }
-    if (f !== current.value) return;
+    if (f !== current.current) return;
     setError((e) => (e.startsWith("Gagal memuat") ? "" : e));
     setOrders(o.data as Order[]);
     if (t.data) setTables(t.data.map((x) => x.label as string));
   }
-  const [current] = useState(() => ({ value: { status, type, table } as { status: typeof status; type: typeof type; table: string } }));
-  function filter(patch: Partial<typeof current.value>) {
-    current.value = { ...current.value, ...patch };
-    setStatus(current.value.status); setType(current.value.type); setTable(current.value.table);
-    setRev(filtersRev + 1);
+  const current = useRef<Filters>({ status, type, table, dateMode, selectedDate });
+  function filter(patch: Partial<Filters>) {
+    current.current = { ...current.current, ...patch };
+    setStatus(current.current.status);
+    setType(current.current.type);
+    setTable(current.current.table);
+    setDateMode(current.current.dateMode);
+    setSelectedDate(current.current.selectedDate);
     load();
   }
   useLive(load, () => { if (sound) beep(() => setError(audioErrorMessage)); });
@@ -112,11 +160,11 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
         }}>{sound ? <Bell size={16} /> : <BellOff size={16} />} Suara {sound ? "aktif" : "mati"}</button>
       </div>
       <div className="mb-4 grid grid-cols-3 gap-2">
-        <select className="field !text-sm" aria-label="Filter status" value={status} onChange={(e) => filter({ status: e.target.value as typeof status })}>
+        <select className="field !text-sm" aria-label="Filter status" value={status} onChange={(e) => filter({ status: e.target.value as Filters["status"] })}>
           <option value="active">Aktif</option><option value="all">Semua status</option>
           {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select className="field !text-sm" aria-label="Filter jenis" value={type} onChange={(e) => filter({ type: e.target.value as typeof type })}>
+        <select className="field !text-sm" aria-label="Filter jenis" value={type} onChange={(e) => filter({ type: e.target.value as Filters["type"] })}>
           <option value="all">Semua jenis</option>
           {Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
@@ -124,6 +172,24 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
           <option value="all">Semua meja</option>
           {tables.map((t) => <option key={t}>{t}</option>)}
         </select>
+      </div>
+      <div className="mb-4 space-y-2">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter tanggal pesanan">
+          {([
+            ["all", "Semua tanggal"],
+            ["today", "Hari ini"],
+            ["yesterday", "Kemarin"],
+          ] as const).map(([mode, label]) => (
+            <button key={mode} type="button" className={`btn-line !text-sm ${dateMode === mode ? "!border-gold !bg-gold-soft" : ""}`}
+              aria-pressed={dateMode === mode}
+              onClick={() => filter({ dateMode: mode, selectedDate: "" })}>{label}</button>
+          ))}
+        </div>
+        <label className="block text-sm text-neutral-600">
+          Tanggal tertentu
+          <input className="field mt-1 !text-sm" type="date" aria-label="Pilih tanggal pesanan" value={selectedDate}
+            onChange={(e) => filter({ dateMode: e.target.value ? "specific" : "all", selectedDate: e.target.value })} />
+        </label>
       </div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
       {orders === null ? <p className="text-sm text-neutral-500">Memuat…</p>
