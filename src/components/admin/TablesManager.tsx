@@ -11,8 +11,7 @@ export default function TablesManager({ tables }: { tables: TableRow[] }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [only, setOnly] = useState<string | null>(null);
-  const [base, setBase] = useState("");
-  useEffect(() => setBase((process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/$/, "")), []);
+  const base = "https://kembara-sufi.vercel.app";
   useEffect(() => {
     if (!only) return;
     const done = () => setOnly(null);
@@ -43,7 +42,6 @@ export default function TablesManager({ tables }: { tables: TableRow[] }) {
         <button className="btn-gold"><Plus size={16} /> Tambah meja</button>
       </form>
       {error && <p role="alert" className="mb-3 text-sm text-red-700 print:hidden">{error}</p>}
-      {base.includes("localhost") && <p className="mb-3 rounded-xl bg-gold-soft p-3 text-xs print:hidden">QR saat ini mengarah ke {base}. Isi <code>NEXT_PUBLIC_SITE_URL</code> dengan domain asli sebelum mencetak QR untuk meja.</p>}
       {!!tables.length && <button className="btn-line mb-4 print:hidden" onClick={() => setOnly("*")}><Printer size={16} /> Cetak semua QR aktif</button>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2">
         {tables.map((t) => (

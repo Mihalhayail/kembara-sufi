@@ -63,7 +63,6 @@ Buka http://localhost:3000 (pelanggan) dan http://localhost:3000/admin (staf).
 | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL | Tidak |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Publishable key / anon key | Tidak (dijaga RLS) |
 | `SUPABASE_SECRET_KEY` | Secret key / service_role key | **Ya.** Hanya di server |
-| `NEXT_PUBLIC_SITE_URL` | Alamat website kamu | Tidak |
 
 Jangan commit `.env.local`, dan jangan memberi awalan `NEXT_PUBLIC_` pada secret key.
 
@@ -71,11 +70,10 @@ Jangan commit `.env.local`, dan jangan memberi awalan `NEXT_PUBLIC_` pada secret
 
 1. Push folder ini ke repository GitHub (private).
 2. Di https://vercel.com → **Add New → Project** → pilih repository.
-3. Isi keempat environment variable di atas. `NEXT_PUBLIC_SITE_URL` = domain produksi,
-   mis. `https://kembarasufi.vercel.app`, tanpa `/` di akhir.
+3. Isi ketiga environment variable di atas.
 4. Deploy. Variabel `NEXT_PUBLIC_*` ditanam saat build, jadi **redeploy** setiap kali nilainya berubah.
 5. Login ke `/admin` → **Meja & QR** → tambah meja → cetak QR.
-   **Cetak QR hanya setelah domain final**, karena alamat website ada di dalam QR.
+   QR meja mengarah ke `https://kembara-sufi.vercel.app/menu` beserta kode mejanya.
 
 VPS juga bisa: `npm ci && npm run build && npm start` di belakang reverse proxy HTTPS.
 
