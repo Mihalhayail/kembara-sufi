@@ -71,8 +71,9 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
         <Row bold a="TOTAL" b={egp(o.total_egp)} />
         <Row bold a="" b={idr(o.total_idr)} />
         <Line />
-        <p className="text-center">Teurimong geunaseh</p>
-        <p className="text-center">Terima kasih</p>
+        <p className="text-center">Rek TF BSI: 1009419582</p>
+        <p className="text-center">Atas Nama: NURAINI</p>
+        <p className="text-center">Teurimong Geunaseh</p>
       </div>
     </div>
   );
