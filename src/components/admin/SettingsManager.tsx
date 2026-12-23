@@ -45,11 +45,16 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
   const [name, setName] = useState(settings.restaurant_name);
   const [pay, setPay] = useState(settings.payment_info);
   const [rate, setRate] = useState(String(settings.egp_to_idr));
+  const [opensAt, setOpensAt] = useState(settings.store_opens_at.slice(0, 5));
+  const [closesAt, setClosesAt] = useState(settings.store_closes_at.slice(0, 5));
   const [msg, setMsg] = useState("");
   return (
     <form className="card space-y-3" onSubmit={async (e) => {
       e.preventDefault(); setMsg("Menyimpan…");
-      const r = await saveSettings({ restaurant_name: name, payment_info: pay, egp_to_idr: Number(rate) });
+      const r = await saveSettings({
+        restaurant_name: name, payment_info: pay, egp_to_idr: Number(rate),
+        store_opens_at: opensAt, store_closes_at: closesAt,
+      });
       setMsg(r.error ?? "Tersimpan.");
     }}>
       <h2 className="font-semibold">Umum</h2>
@@ -57,6 +62,16 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
       <label className="block text-sm">Informasi pembayaran (tampil di checkout)<textarea className="field mt-1" disabled={readOnly} rows={4} value={pay} onChange={(e) => setPay(e.target.value)} placeholder="Contoh: Bayar tunai di kasir, atau transfer ke …" /></label>
       <label className="block text-sm">Kurs: 1 EGP = … IDR<input className="field mt-1" disabled={readOnly} type="number" step="0.01" min="0" value={rate} onChange={(e) => setRate(e.target.value)} />
         <span className="mt-1 block text-xs text-neutral-500">Dipakai untuk menghitung IDR ongkir aktual dan saran harga IDR. Harga menu tidak berubah otomatis.</span></label>
+      <fieldset className="grid gap-3 sm:grid-cols-2">
+        <legend className="text-sm font-medium">Jam operasional (waktu Kairo)</legend>
+        <label className="block text-sm">Jam buka
+          <input className="field mt-1" disabled={readOnly} type="time" required value={opensAt} onChange={(e) => setOpensAt(e.target.value)} />
+        </label>
+        <label className="block text-sm">Jam tutup
+          <input className="field mt-1" disabled={readOnly} type="time" required value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+        </label>
+        <p className="text-xs text-neutral-500 sm:col-span-2">Pemesanan dibuka pada jam buka dan ditutup tepat pada jam tutup. Jam tutup setelah tengah malam juga didukung.</p>
+      </fieldset>
       {!readOnly && <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>}
     </form>
   );

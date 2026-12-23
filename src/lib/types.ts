@@ -18,7 +18,10 @@ export type Zone = {
 export type DeliveryStaffAssignment = {
   delivery_zone_id: string; staff_name: string | null; staff_phone: string | null; is_active: boolean;
 };
-export type Settings = { restaurant_name: string; payment_info: string; egp_to_idr: number };
+export type Settings = {
+  restaurant_name: string; payment_info: string; egp_to_idr: number;
+  store_opens_at: string; store_closes_at: string;
+};
 export type TableRow = { id: string; code: string; label: string; is_active: boolean };
 
 export type OrderItem = {

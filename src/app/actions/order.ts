@@ -43,8 +43,17 @@ const messages: Record<string, string> = {
 };
 
 export async function placeOrder(input: unknown): Promise<{ token: string } | { error: string }> {
-  if (!isStoreOpen()) {
-    return { error: "Pemesanan online tutup. Silakan kembali pukul 11.00–19.30 waktu Kairo." };
+  const db = createAdminClient();
+  const { data: hours, error: hoursError } = await db.from("settings")
+    .select("store_opens_at, store_closes_at").eq("id", 1).single();
+  if (hoursError) {
+    console.error("Gagal memeriksa jam operasional sebelum pemesanan.", hoursError);
+    return { error: "Jam operasional tidak dapat diperiksa. Coba lagi sebentar." };
+  }
+  if (!isStoreOpen(new Date(), hours.store_opens_at, hours.store_closes_at)) {
+    return {
+      error: `Pemesanan online tutup. Silakan kembali pukul ${hours.store_opens_at.slice(0, 5)}–${hours.store_closes_at.slice(0, 5)} waktu Kairo.`,
+    };
   }
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: "Data pesanan tidak valid. Periksa kembali isianmu." };
@@ -63,7 +72,7 @@ export async function placeOrder(input: unknown): Promise<{ token: string } | { 
     }
     if (!parsed.data.delivery_address) return { error: "Alamat pengiriman wajib diisi." };
   }
-  const { data, error } = await createAdminClient().rpc("create_order", { p: parsed.data });
+  const { data, error } = await db.rpc("create_order", { p: parsed.data });
   if (error) {
     const known = messages[error.message];
     if (!known) console.error("create_order:", error);

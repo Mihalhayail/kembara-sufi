@@ -5,11 +5,6 @@ import { isStoreOpen } from "./lib/store-hours";
 // Membatasi storefront sesuai jam operasional dan melindungi halaman staf.
 export async function proxy(request: NextRequest) {
   const isAdminPath = request.nextUrl.pathname.startsWith("/admin");
-  if (!isAdminPath && !isStoreOpen()) {
-    return NextResponse.rewrite(new URL("/closed", request.url));
-  }
-  if (!isAdminPath) return NextResponse.next();
-
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
@@ -21,6 +16,23 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
+
+  if (!isAdminPath) {
+    const { data, error } = await supabase
+      .from("settings")
+      .select("store_opens_at, store_closes_at")
+      .eq("id", 1)
+      .single();
+    if (error) {
+      console.error("Gagal memuat jam operasional.", error);
+      return NextResponse.json({ error: "Jam operasional sementara tidak dapat diverifikasi." }, { status: 503 });
+    }
+    if (!isStoreOpen(new Date(), data.store_opens_at, data.store_closes_at)) {
+      return NextResponse.rewrite(new URL("/closed", request.url));
+    }
+    return response;
+  }
+
   const { data: { user } } = await supabase.auth.getUser();
   if (!user && request.nextUrl.pathname !== "/admin/login") {
     return NextResponse.redirect(new URL("/admin/login", request.url));

@@ -1,6 +1,12 @@
 const storeTimeZone = "Africa/Cairo";
 
-export function isStoreOpen(at: Date = new Date()) {
+function timeToMinutes(value: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(value);
+  if (!match) throw new Error("Format jam operasional tidak valid.");
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export function isStoreOpen(at: Date, opensAt: string, closesAt: string) {
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: storeTimeZone,
     hour: "2-digit",
@@ -13,5 +19,10 @@ export function isStoreOpen(at: Date = new Date()) {
     throw new Error("Tidak dapat menentukan waktu operasional Kairo.");
   }
   const minutesSinceMidnight = hour * 60 + minute;
-  return minutesSinceMidnight >= 11 * 60 && minutesSinceMidnight <= 19 * 60 + 30;
+  const openingMinute = timeToMinutes(opensAt);
+  const closingMinute = timeToMinutes(closesAt);
+  if (openingMinute === closingMinute) throw new Error("Jam buka dan tutup tidak boleh sama.");
+  return openingMinute < closingMinute
+    ? minutesSinceMidnight >= openingMinute && minutesSinceMidnight < closingMinute
+    : minutesSinceMidnight >= openingMinute || minutesSinceMidnight < closingMinute;
 }
