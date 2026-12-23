@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { getDashboardSalesStats, verifyDashboardAdminPassword } from "@/app/actions/admin";
 import { egp, idr } from "@/lib/format";
 import type { OrderType } from "@/lib/types";
 import { useLive } from "./useLive";
@@ -62,6 +62,11 @@ function cairoToday() {
 }
 
 export default function Stats() {
+  const [unlocked, setUnlocked] = useState(false);
+  const [unlockEmail, setUnlockEmail] = useState("");
+  const [unlockPassword, setUnlockPassword] = useState("");
+  const [unlockError, setUnlockError] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [period, setPeriod] = useState<Period>("today");
   const [date, setDate] = useState(cairoToday);
   const [type, setType] = useState<OrderType | "all">("all");
@@ -70,26 +75,36 @@ export default function Stats() {
   const [error, setError] = useState(false);
   const firstFilterEffect = useRef(true);
   const request = useRef(0);
+  const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (unlockTimer.current) clearTimeout(unlockTimer.current);
+  }, []);
 
   const load = useCallback(async () => {
+    if (!unlocked) return;
     const requestId = ++request.current;
     if (period === "date" && !date) {
       setStats(null);
       return;
     }
-    const { data, error: queryError } = await createClient().rpc("dashboard_sales_stats", {
-      p_period: period,
-      p_date: period === "date" ? date : null,
-    });
+    const result = await getDashboardSalesStats(period, period === "date" ? date : null);
     if (requestId !== request.current) return;
-    if (queryError || !data || !Array.isArray((data as StatsData).delivery_destinations)) {
+    if ("locked" in result) {
+      request.current += 1;
+      setStats(null);
+      setUnlocked(false);
+      setUnlockError("Sesi verifikasi berakhir. Masukkan kembali password akun admin.");
+      return;
+    }
+    if (result.error || !result.data || !Array.isArray((result.data as StatsData).delivery_destinations)) {
       setError(true);
       setStats(null);
       return;
     }
     setError(false);
-    setStats(data as StatsData);
-  }, [period, date]);
+    setStats(result.data as StatsData);
+  }, [period, date, unlocked]);
 
   useLive(load);
   useEffect(() => {
@@ -97,8 +112,8 @@ export default function Stats() {
       firstFilterEffect.current = false;
       return;
     }
-    void load();
-  }, [load]);
+    if (unlocked) void load();
+  }, [load, unlocked]);
 
   const deliverySummary = stats?.delivery_destinations
     .filter((destination) => deliverySelection.length === 0 || deliverySelection.includes(destination.key))
@@ -125,7 +140,8 @@ export default function Stats() {
   const periodTitle = period === "date" && date ? `Tanggal ${date}` : periods[period];
 
   return (
-    <>
+    <div className="relative">
+      <div aria-hidden={!unlocked} inert={!unlocked} className={unlocked ? "" : "pointer-events-none select-none blur-md"}>
       <h1 className="mb-4 font-display text-2xl">Dashboard Pesanan & Penjualan</h1>
       <div className="card mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-sm">Periode
@@ -239,6 +255,53 @@ export default function Stats() {
           </div>
         </section>
       )}
-    </>
+      </div>
+      {!unlocked && (
+        <div className="absolute inset-0 z-10 flex min-h-full items-start justify-center bg-neutral-50/80 px-4 py-10 backdrop-blur-sm">
+          <section role="dialog" aria-modal="true" aria-labelledby="dashboard-unlock-title" className="card sticky top-8 w-full max-w-md shadow-xl">
+            <h2 id="dashboard-unlock-title" className="font-display text-xl">Verifikasi akses dashboard</h2>
+            <p className="mt-2 text-sm text-neutral-600">Masukkan email dan password akun admin untuk melihat ringkasan pesanan dan penjualan.</p>
+            <form className="mt-4 space-y-3" onSubmit={async (event) => {
+              event.preventDefault();
+              setVerifying(true);
+              setUnlockError("");
+              try {
+                const result = await verifyDashboardAdminPassword(unlockEmail, unlockPassword);
+                if (result.error) {
+                  setUnlockError(result.error);
+                  return;
+                }
+                if (unlockTimer.current) clearTimeout(unlockTimer.current);
+                unlockTimer.current = setTimeout(() => {
+                  request.current += 1;
+                  setStats(null);
+                  setUnlocked(false);
+                  setUnlockError("Sesi verifikasi berakhir. Masukkan kembali password akun admin.");
+                }, Math.max(0, result.expiresAt - Date.now()));
+                setUnlockPassword("");
+                setError(false);
+                setUnlocked(true);
+              } finally {
+                setVerifying(false);
+              }
+            }}>
+              <label className="block text-sm">Email akun admin
+                <input className="field mt-1 !text-sm" type="email" autoComplete="username" required maxLength={254}
+                  value={unlockEmail} onChange={(event) => setUnlockEmail(event.target.value)} />
+              </label>
+              <label className="block text-sm">Password admin
+                <input className="field mt-1 !text-sm" type="password" autoComplete="current-password" required maxLength={256}
+                  value={unlockPassword} onChange={(event) => setUnlockPassword(event.target.value)} />
+              </label>
+              {unlockError && <p role="alert" className="text-sm text-red-700">{unlockError}</p>}
+              <button className="btn-dark w-full" type="submit" disabled={verifying}>
+                {verifying ? "Memverifikasi…" : "Buka dashboard"}
+              </button>
+            </form>
+            <p className="mt-3 text-xs text-neutral-500">Akses terbuka maksimal 30 menit dan terikat pada sesi pengguna ini.</p>
+          </section>
+        </div>
+      )}
+    </div>
   );
 }

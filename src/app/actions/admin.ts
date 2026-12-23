@@ -3,7 +3,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin, requireStaff } from "@/lib/auth";
+import { clearDashboardUnlock, isDashboardUnlockedForUser, unlockDashboardForUser } from "@/lib/dashboard-unlock";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 
 type Result = { error?: string };
 const fail = (e: { message: string } | null, msg: string): Result => {
@@ -26,8 +29,63 @@ export async function signIn(_: Result, form: FormData): Promise<Result> {
 
 export async function signOut() {
   const db = await createClient();
+  await clearDashboardUnlock();
   await db.auth.signOut();
   redirect("/admin/login");
+}
+
+export async function verifyDashboardAdminPassword(email: string, password: string): Promise<{ error: string } | { expiresAt: number }> {
+  const { user: currentUser } = await requireStaff();
+  const credentials = z.object({
+    email: z.string().trim().email().max(254),
+    password: z.string().min(1).max(256),
+  }).safeParse({ email, password });
+  if (!credentials.success) return { error: "Masukkan email dan password akun admin yang valid." };
+
+  const auth = createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
+  );
+  const { data, error } = await auth.auth.signInWithPassword(credentials.data);
+  if (error || !data.user) return { error: "Email atau password akun admin tidak valid." };
+
+  const { data: admin, error: roleError } = await createAdminClient()
+    .from("staff")
+    .select("user_id")
+    .eq("user_id", data.user.id)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (roleError) {
+    console.error("Gagal memverifikasi peran akun untuk membuka dashboard.", roleError);
+    return { error: "Verifikasi tidak dapat dilakukan. Coba lagi." };
+  }
+  if (!admin) return { error: "Email atau password akun admin tidak valid." };
+
+  const expiresAt = await unlockDashboardForUser(currentUser.id);
+  return { expiresAt };
+}
+
+const dashboardStatsInput = z.object({
+  period: z.enum(["today", "yesterday", "date", "week", "month", "all"]),
+  date: z.iso.date().nullable(),
+}).refine((value) => value.period !== "date" || value.date !== null);
+
+export async function getDashboardSalesStats(period: string, date: string | null) {
+  const { user } = await requireStaff();
+  if (!(await isDashboardUnlockedForUser(user.id))) return { locked: true as const };
+  const input = dashboardStatsInput.safeParse({ period, date });
+  if (!input.success) return { error: "Filter dashboard tidak valid." };
+
+  const { data, error } = await createAdminClient().rpc("dashboard_sales_stats", {
+    p_period: input.data.period,
+    p_date: input.data.date,
+  });
+  if (error) {
+    console.error("Gagal memuat statistik dashboard.", error);
+    return { error: "Gagal memuat data dashboard." };
+  }
+  return { data };
 }
 
 // ---------- Pesanan (admin & kasir) ----------
