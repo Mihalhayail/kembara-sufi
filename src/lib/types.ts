@@ -28,6 +28,8 @@ export type OrderItem = {
 export type Order = {
   id: string; order_number: string; type: OrderType; status: OrderStatus;
   table_id: string | null; table_label: string | null;
+  completed_by: string | null; completed_by_name: string | null;
+  completed_by_role: StaffRole | null; completed_at: string | null;
   customer_name: string | null; customer_phone: string | null; arrival_time: string | null;
   delivery_address: string | null; delivery_zone: string | null;
   delivery_staff_name: string | null; delivery_staff_phone: string | null;

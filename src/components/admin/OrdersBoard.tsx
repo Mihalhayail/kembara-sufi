@@ -7,6 +7,7 @@ import { dateTime, egp, idr, statusLabel, typeLabel } from "@/lib/format";
 import type { Order, OrderStatus, OrderType, StaffRole } from "@/lib/types";
 import { useLive } from "./useLive";
 
+const roleLabel: Record<StaffRole, string> = { admin: "Admin / Owner", cashier: "Kasir", driver: "Driver" };
 const next: Partial<Record<OrderStatus, OrderStatus>> = {
   pending: "accepted", accepted: "preparing", preparing: "ready", ready: "completed",
 };
@@ -234,6 +235,13 @@ export default function OrdersBoard({ rate, role }: { rate: number; role: StaffR
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeClass(o.status)}`}>{statusLabel[o.status]}</span>
                 </div>
                 <p className="mt-2 text-sm font-medium">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}</p>
+                {o.status === "completed" && (
+                  <p className="mt-1 text-xs text-neutral-500">
+                    Diselesaikan oleh: <b>{o.completed_by_name ?? "Akun tidak tersedia"}</b>
+                    {o.completed_by_role && ` (${roleLabel[o.completed_by_role]})`}
+                    {o.completed_at && ` · ${dateTime(o.completed_at)}`}
+                  </p>
+                )}
                 {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
                 {o.arrival_time && <p className="text-sm">Jam kedatangan: {o.arrival_time.slice(0, 5)}</p>}
                 {o.customer_phone && <a className="block text-sm underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>}
