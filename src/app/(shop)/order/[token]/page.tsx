@@ -11,7 +11,7 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
   if (!/^[0-9a-f-]{36}$/i.test(token)) notFound();
   // Hanya pemegang token acak ini yang bisa melihat pesanan; telepon pelanggan tidak diambil.
   const { data } = await createAdminClient().from("orders")
-    .select("order_number, type, status, table_label, delivery_zone, delivery_staff_name, delivery_staff_phone, delivery_fee_egp, delivery_fee_idr, total_egp, total_idr, created_at, order_items(id, item_name, variant_name, unit_price_egp, unit_price_idr, quantity, note)")
+    .select("order_number, type, status, table_label, customer_name, arrival_time, delivery_zone, delivery_staff_name, delivery_staff_phone, delivery_fee_egp, delivery_fee_idr, total_egp, total_idr, created_at, order_items(id, item_name, variant_name, unit_price_egp, unit_price_idr, quantity, note)")
     .eq("public_token", token).maybeSingle();
   if (!data) notFound();
   const o = data as unknown as Order;
@@ -28,6 +28,8 @@ export default async function OrderPage({ params }: { params: Promise<{ token: s
       </p>
       <div className="card mt-6 text-sm">
         <p className="text-neutral-500">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}{o.delivery_zone && ` · ${o.delivery_zone}`} · {dateTime(o.created_at)}</p>
+        {o.customer_name && <p className="mt-2">Nama: {o.customer_name}</p>}
+        {o.arrival_time && <p>Jam kedatangan: {o.arrival_time.slice(0, 5)}</p>}
         {o.type === "delivery" && (
           <div className="mt-4 rounded-xl bg-gold-soft p-3">
             <p className="font-semibold">Petugas delivery</p>

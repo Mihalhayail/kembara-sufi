@@ -10,10 +10,10 @@ import MenuImage from "./MenuImage";
 
 type Props = {
   categories: Category[]; items: MenuItem[]; kind: "food" | "drink" | null;
-  scanned: { code: string; label: string } | null; badScan: boolean;
+  scanned: { code: string; label: string } | null; booking: boolean; badScan: boolean;
 };
 
-export default function MenuView({ categories, items, kind, scanned, badScan }: Props) {
+export default function MenuView({ categories, items, kind, scanned, booking, badScan }: Props) {
   const router = useRouter();
   const cart = useCart();
   const [slug, setSlug] = useState("all");
@@ -21,9 +21,10 @@ export default function MenuView({ categories, items, kind, scanned, badScan }: 
 
   const code = scanned?.code;
   useEffect(() => {
-    if (scanned) cart.setTable(scanned);
+    if (booking) cart.setTable({ code: "TABLE_000", label: "Booking" });
+    else if (scanned) cart.setTable(scanned);
     else if (badScan) cart.setTable(null);
-  }, [code, badScan]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [booking, code, badScan]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setSlug("all"), [kind]);
 
   const visible = categories.filter((c) =>
@@ -39,7 +40,7 @@ export default function MenuView({ categories, items, kind, scanned, badScan }: 
       )}
       {table && (
         <p data-testid="table-banner" className="mt-4 rounded-xl bg-gold-soft px-4 py-2 text-sm">
-          Kamu memesan dari <b>{table.label}</b>
+          {booking ? <>Mode <b>Booking</b></> : <>Kamu memesan dari <b>{table.label}</b></>}
         </p>
       )}
       <div className="no-scrollbar sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-white px-4 py-3">

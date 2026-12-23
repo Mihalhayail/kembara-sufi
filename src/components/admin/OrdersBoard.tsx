@@ -177,7 +177,7 @@ export default function OrdersBoard({ rate }: { rate: number }) {
         </select>
         <select className="field !text-sm" aria-label="Filter meja" value={table} onChange={(e) => filter({ table: e.target.value })}>
           <option value="all">Semua meja</option>
-          {tables.map((t) => <option key={t}>{t}</option>)}
+          {[...new Set([...tables, "Booking"])].map((t) => <option key={t}>{t}</option>)}
         </select>
       </div>
       <div className="mb-4 space-y-2">
@@ -214,6 +214,7 @@ export default function OrdersBoard({ rate }: { rate: number }) {
                 </div>
                 <p className="mt-2 text-sm font-medium">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}</p>
                 {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
+                {o.arrival_time && <p className="text-sm">Jam kedatangan: {o.arrival_time.slice(0, 5)}</p>}
                 {o.customer_phone && <a className="block text-sm underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>}
                 {o.delivery_address && <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{o.delivery_zone}: {o.delivery_address}</p>}
                 {o.type === "delivery" && (

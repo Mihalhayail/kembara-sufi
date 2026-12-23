@@ -18,6 +18,7 @@ const schema = z.object({
   zone_id: z.uuid().optional(),
   customer_name: text(100),
   customer_phone: text(30),
+  arrival_time: text(5),
   delivery_address: text(500),
   note: text(500),
   expected_total_egp: z.number().nonnegative(),
@@ -32,6 +33,7 @@ const schema = z.object({
 const messages: Record<string, string> = {
   INVALID_TABLE: "Meja tidak dikenali atau sudah nonaktif. Scan ulang QR di mejamu.",
   NAME_REQUIRED: "Nama wajib diisi.",
+  ARRIVAL_TIME_REQUIRED: "Jam kedatangan wajib diisi untuk booking.",
   DELIVERY_FIELDS_REQUIRED: "Nama, nomor telepon, dan alamat wajib diisi.",
   INVALID_ZONE: "Pilih area pengiriman.",
   ITEM_UNAVAILABLE: "Ada menu di keranjang yang sudah habis atau dihapus. Periksa keranjangmu.",
@@ -42,6 +44,13 @@ const messages: Record<string, string> = {
 export async function placeOrder(input: unknown): Promise<{ token: string } | { error: string }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: "Data pesanan tidak valid. Periksa kembali isianmu." };
+  const isBooking = parsed.data.type === "dine_in" && parsed.data.table_code?.toUpperCase() === "TABLE_000";
+  if (isBooking && !parsed.data.customer_name) {
+    return { error: "Nama pelanggan wajib diisi untuk booking." };
+  }
+  if (isBooking && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.data.arrival_time ?? "")) {
+    return { error: "Jam kedatangan wajib diisi dengan format waktu yang valid." };
+  }
   if (parsed.data.type === "delivery" && !/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone ?? "")) {
     return { error: "Nomor telepon tidak valid." };
   }

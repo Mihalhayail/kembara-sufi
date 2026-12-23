@@ -27,7 +27,7 @@ export type OrderItem = {
 export type Order = {
   id: string; order_number: string; type: OrderType; status: OrderStatus;
   table_id: string | null; table_label: string | null;
-  customer_name: string | null; customer_phone: string | null;
+  customer_name: string | null; customer_phone: string | null; arrival_time: string | null;
   delivery_address: string | null; delivery_zone: string | null;
   delivery_staff_name: string | null; delivery_staff_phone: string | null;
   delivery_fee_egp: number | null; delivery_fee_idr: number | null; note: string | null;

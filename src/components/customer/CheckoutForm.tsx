@@ -21,6 +21,8 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
   const [chosen, setType] = useState<OrderType | null>(null);
   const [zoneId, setZoneId] = useState("");
   const [name, setName] = useState("");
+  const [arrivalTime, setArrivalTime] = useState("");
+  const [bookingErrors, setBookingErrors] = useState<{ name?: string; arrivalTime?: string }>({});
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [note, setNote] = useState("");
@@ -39,20 +41,31 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
   );
 
   const type: OrderType = chosen ?? (c.table ? "dine_in" : "takeaway");
+  const bookingMode = type === "dine_in" && c.table?.code.toUpperCase() === "TABLE_000";
   const zone = type === "delivery" ? zones.find((z) => z.id === zoneId) : undefined;
   const totalEgp = c.totalEgp + Number(zone?.fee_egp ?? 0);
   const totalIdr = c.totalIdr + Number(zone?.fee_idr ?? 0);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    setError(""); setSending(true);
+    setError("");
+    if (bookingMode) {
+      const nextErrors = {
+        name: name.trim() ? undefined : "Nama pelanggan wajib diisi.",
+        arrivalTime: arrivalTime ? undefined : "Jam kedatangan wajib diisi.",
+      };
+      setBookingErrors(nextErrors);
+      if (nextErrors.name || nextErrors.arrivalTime) return;
+    }
+    setSending(true);
     ref.current ||= uuid();
     try {
       const res = await placeOrder({
         client_ref: ref.current, type,
         table_code: type === "dine_in" ? c.table?.code : undefined,
         zone_id: zone?.id,
-        customer_name: type === "dine_in" ? name || undefined : name,
+        customer_name: bookingMode ? name.trim() : type === "dine_in" ? name || undefined : name,
+        arrival_time: bookingMode ? arrivalTime : undefined,
         customer_phone: phone || undefined,
         delivery_address: type === "delivery" ? address : undefined,
         note: note || undefined,
@@ -90,9 +103,33 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
       </div>
 
       <div className="space-y-3">
-        <label className="block text-sm font-medium">Nama {type === "dine_in" && "(opsional)"}
-          <input className="field mt-1" name="name" required={type !== "dine_in"} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <label className="block text-sm font-medium">Nama {bookingMode ? "pelanggan" : type === "dine_in" ? "(opsional)" : ""}
+          <input className="field mt-1" name="name" required={bookingMode || type !== "dine_in"} maxLength={100}
+            aria-invalid={Boolean(bookingErrors.name)} aria-describedby={bookingErrors.name ? "booking-name-error" : undefined}
+            onInvalid={() => {
+              if (bookingMode) setBookingErrors((errors) => ({ ...errors, name: "Nama pelanggan wajib diisi." }));
+            }}
+            value={name} onChange={(e) => {
+              setName(e.target.value);
+              if (bookingErrors.name) setBookingErrors((errors) => ({ ...errors, name: undefined }));
+            }} />
         </label>
+        {bookingErrors.name && <p id="booking-name-error" role="alert" className="text-sm text-red-700">{bookingErrors.name}</p>}
+        {bookingMode && (
+          <>
+            <label className="block text-sm font-medium">Jam kedatangan
+              <input className="field mt-1" name="arrival_time" type="time" required step={60}
+                aria-invalid={Boolean(bookingErrors.arrivalTime)}
+                aria-describedby={bookingErrors.arrivalTime ? "booking-arrival-time-error" : undefined}
+                onInvalid={() => setBookingErrors((errors) => ({ ...errors, arrivalTime: "Jam kedatangan wajib diisi." }))}
+                value={arrivalTime} onChange={(e) => {
+                  setArrivalTime(e.target.value);
+                  if (bookingErrors.arrivalTime) setBookingErrors((errors) => ({ ...errors, arrivalTime: undefined }));
+                }} />
+            </label>
+            {bookingErrors.arrivalTime && <p id="booking-arrival-time-error" role="alert" className="text-sm text-red-700">{bookingErrors.arrivalTime}</p>}
+          </>
+        )}
         {type !== "dine_in" && (
           <label className="block text-sm font-medium">Nomor telepon {type === "takeaway" && "(opsional)"}
             <input className="field mt-1" name="phone" type="tel" required={type === "delivery"} maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />

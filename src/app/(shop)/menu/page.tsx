@@ -7,10 +7,14 @@ export default async function MenuPage({ searchParams }: {
 }) {
   const { table, kind } = await searchParams;
   const code = typeof table === "string" ? table : null;
-  const [{ categories, items }, scanned] = await Promise.all([getMenu(), code ? validateTable(code) : null]);
+  const booking = code?.toUpperCase() === "TABLE_000";
+  const [{ categories, items }, scanned] = await Promise.all([
+    getMenu(),
+    code && !booking ? validateTable(code) : null,
+  ]);
   return (
     <MenuView categories={categories} items={items}
       kind={kind === "food" || kind === "drink" ? kind : null}
-      scanned={scanned} badScan={table !== undefined && !scanned} />
+      scanned={scanned} booking={booking} badScan={table !== undefined && !booking && !scanned} />
   );
 }
