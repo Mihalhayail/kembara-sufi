@@ -4,7 +4,7 @@ import { Bell, BellOff, Printer, Trash2 } from "lucide-react";
 import { deleteOrder, setDeliveryFee, setOrderStatus } from "@/app/actions/admin";
 import { createClient } from "@/lib/supabase/client";
 import { dateTime, egp, idr, statusLabel, typeLabel } from "@/lib/format";
-import type { Order, OrderStatus, OrderType } from "@/lib/types";
+import type { Order, OrderStatus, OrderType, StaffRole } from "@/lib/types";
 import { useLive } from "./useLive";
 
 const next: Partial<Record<OrderStatus, OrderStatus>> = {
@@ -29,6 +29,7 @@ type Filters = {
   status: OrderStatus | "active" | "all";
   type: OrderType | "all";
   table: string;
+  destination: string;
   dateMode: DateMode;
   selectedDate: string;
 };
@@ -88,14 +89,16 @@ function beep(onAudioError: () => void) {
   }
 }
 
-export default function OrdersBoard({ rate }: { rate: number }) {
+export default function OrdersBoard({ rate, role }: { rate: number; role: StaffRole }) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [status, setStatus] = useState<OrderStatus | "active" | "all">("active");
   const [type, setType] = useState<OrderType | "all">("all");
   const [table, setTable] = useState("all");
+  const [destination, setDestination] = useState("all");
   const [dateMode, setDateMode] = useState<DateMode>("all");
   const [selectedDate, setSelectedDate] = useState("");
   const [tables, setTables] = useState<string[]>([]);
+  const [destinations, setDestinations] = useState<string[]>([]);
   const [sound, setSound] = useState(true);
   const [error, setError] = useState("");
 
@@ -107,10 +110,12 @@ export default function OrdersBoard({ rate }: { rate: number }) {
     const db = createClient();
     let q = db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(200);
     const f = current.current;
+    if (role === "driver") q = q.eq("type", "delivery");
     if (f.status === "active") q = q.in("status", ["pending", "accepted", "preparing", "ready"]);
     else if (f.status !== "all") q = q.eq("status", f.status);
     if (f.type !== "all") q = q.eq("type", f.type);
     if (f.table !== "all") q = q.eq("table_label", f.table);
+    if (f.destination !== "all") q = q.eq("delivery_zone", f.destination);
     const today = dateInOperationalTimeZone(Date.now());
     const date = f.dateMode === "today" ? today
       : f.dateMode === "yesterday" ? shiftDate(today, -1)
@@ -119,19 +124,26 @@ export default function OrdersBoard({ rate }: { rate: number }) {
       q = q.gte("created_at", operationalDayStart(date))
         .lt("created_at", operationalDayStart(shiftDate(date, 1)));
     }
-    const [o, t] = await Promise.all([q, db.from("restaurant_tables").select("label").order("label")]);
-    if (o.error) { setError("Gagal memuat pesanan. Periksa koneksi."); return; }
+    const [o, t, d] = await Promise.all([
+      q,
+      db.from("restaurant_tables").select("label").order("label"),
+      db.from("orders").select("delivery_zone").not("delivery_zone", "is", null)
+        .order("created_at", { ascending: false }).limit(1000),
+    ]);
+    if (o.error || d.error) { setError("Gagal memuat pesanan atau tujuan pengiriman. Periksa koneksi."); return; }
     if (f !== current.current) return;
     setError((e) => (e.startsWith("Gagal memuat") ? "" : e));
     setOrders(o.data as Order[]);
     if (t.data) setTables(t.data.map((x) => x.label as string));
+    setDestinations([...new Set(d.data.map((x) => x.delivery_zone).filter((zone): zone is string => Boolean(zone?.trim())))].sort());
   }
-  const current = useRef<Filters>({ status, type, table, dateMode, selectedDate });
+  const current = useRef<Filters>({ status, type, table, destination, dateMode, selectedDate });
   function filter(patch: Partial<Filters>) {
     current.current = { ...current.current, ...patch };
     setStatus(current.current.status);
     setType(current.current.type);
     setTable(current.current.table);
+    setDestination(current.current.destination);
     setDateMode(current.current.dateMode);
     setSelectedDate(current.current.selectedDate);
     load();
@@ -166,18 +178,27 @@ export default function OrdersBoard({ rate }: { rate: number }) {
           setSound(enabled);
         }}>{sound ? <Bell size={16} /> : <BellOff size={16} />} Suara {sound ? "aktif" : "mati"}</button>
       </div>
-      <div className="mb-4 grid grid-cols-3 gap-2">
+      <div className={`mb-4 grid gap-2 ${role === "driver" ? "grid-cols-2" : "grid-cols-2 md:grid-cols-4"}`}>
         <select className="field !text-sm" aria-label="Filter status" value={status} onChange={(e) => filter({ status: e.target.value as Filters["status"] })}>
           <option value="active">Aktif</option><option value="all">Semua status</option>
           {Object.entries(statusLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select className="field !text-sm" aria-label="Filter jenis" value={type} onChange={(e) => filter({ type: e.target.value as Filters["type"] })}>
-          <option value="all">Semua jenis</option>
-          {Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="field !text-sm" aria-label="Filter meja" value={table} onChange={(e) => filter({ table: e.target.value })}>
-          <option value="all">Semua meja</option>
-          {[...new Set([...tables, "Booking"])].map((t) => <option key={t}>{t}</option>)}
+        {role !== "driver" && (
+          <>
+            <select className="field !text-sm" aria-label="Filter jenis" value={type} onChange={(e) => filter({ type: e.target.value as Filters["type"] })}>
+              <option value="all">Semua jenis</option>
+              {Object.entries(typeLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select className="field !text-sm" aria-label="Filter meja" value={table} onChange={(e) => filter({ table: e.target.value })}>
+              <option value="all">Semua meja</option>
+              {[...new Set([...tables, "Booking"])].map((t) => <option key={t}>{t}</option>)}
+            </select>
+          </>
+        )}
+        <select className="field !text-sm" aria-label="Filter tujuan pengiriman" value={destination}
+          onChange={(e) => filter({ destination: e.target.value })}>
+          <option value="all">Semua tujuan</option>
+          {destinations.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
         </select>
       </div>
       <div className="mb-4 space-y-2">
@@ -238,7 +259,7 @@ export default function OrdersBoard({ rate }: { rate: number }) {
                   ))}
                 </ul>
                 {o.note && <p className="mt-2 rounded-lg bg-neutral-50 p-2 text-xs">Catatan pesanan: {o.note}</p>}
-                {o.type === "delivery" && !["completed", "cancelled"].includes(o.status) && (
+                {role !== "driver" && o.type === "delivery" && !["completed", "cancelled"].includes(o.status) && (
                   <FeeForm key={`${o.id}-${o.delivery_fee_egp}`} order={o} rate={rate} onSaved={load} onError={setError} />
                 )}
                 {o.type === "delivery" && (
@@ -250,11 +271,11 @@ export default function OrdersBoard({ rate }: { rate: number }) {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {next[o.status] && <button className="btn-dark flex-1 !px-3" onClick={() => change(o, next[o.status]!)}>→ {statusLabel[next[o.status]!]}</button>}
-                  {next[o.status] && <button className="btn-line !px-3 !text-red-700" onClick={() => change(o, "cancelled")}>Cancel</button>}
-                  {status === "all" && ["completed", "cancelled"].includes(o.status) && (
+                  {role !== "driver" && next[o.status] && <button className="btn-line !px-3 !text-red-700" onClick={() => change(o, "cancelled")}>Cancel</button>}
+                  {role !== "driver" && status === "all" && ["completed", "cancelled"].includes(o.status) && (
                     <button className="btn-line w-full !text-red-700" onClick={() => remove(o)}><Trash2 size={16} /> Hapus riwayat</button>
                   )}
-                  <a className="btn-line w-full" target="_blank" href={`/admin/receipt/${o.id}`}><Printer size={16} /> Print Receipt</a>
+                  {role !== "driver" && <a className="btn-line w-full" target="_blank" href={`/admin/receipt/${o.id}`}><Printer size={16} /> Print Receipt</a>}
                 </div>
               </article>
             ))}

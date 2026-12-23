@@ -5,7 +5,7 @@ import { getSettings } from "@/lib/data";
 import type { Order } from "@/lib/types";
 
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
-  const { db } = await requireStaff();
+  const { db } = await requireStaff(["admin", "cashier"]);
   const { id } = await params;
   const [{ data }, s] = await Promise.all([
     db.from("orders").select("*, order_items(*)").eq("id", id).maybeSingle(), getSettings(),

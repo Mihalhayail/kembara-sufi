@@ -1,5 +1,6 @@
 export type OrderType = "dine_in" | "takeaway" | "delivery";
 export type OrderStatus = "pending" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+export type StaffRole = "admin" | "cashier" | "driver";
 
 export type Category = {
   id: string; slug: string; name: string; kind: "food" | "drink"; note: string | null; sort_order: number;

@@ -4,19 +4,21 @@ import { signOut } from "@/app/actions/admin";
 import { requireStaff } from "@/lib/auth";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
-  const { name, role } = await requireStaff();
-  const links = [
-    ...(role === "admin" ? [["/admin", "Dashboard"]] : []),
-    ["/admin/orders", "Pesanan"], ["/admin/menu", "Menu"],
-    ["/admin/tables", "Meja & QR"], ["/admin/settings", "Pengaturan"],
-  ];
+  const { name, role } = await requireStaff(["admin", "cashier", "driver"]);
+  const links: [string, string][] = role === "driver"
+    ? [["/admin/orders", "Pesanan"], ["/admin/settings", "Pengaturan"]]
+    : [
+      ...(role === "admin" ? [["/admin", "Dashboard"] as [string, string]] : []),
+      ["/admin/orders", "Pesanan"], ["/admin/menu", "Menu"],
+      ["/admin/tables", "Meja & QR"], ["/admin/settings", "Pengaturan"],
+    ];
   return (
     <div className="min-h-dvh bg-neutral-50">
       <header className="border-b border-neutral-100 bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 pt-3">
           <span className="font-display text-lg">Kembara Sufi<span className="text-gold">.</span></span>
           <form action={signOut} className="flex items-center gap-2 text-sm text-neutral-500">
-            {name} ({role === "admin" ? "admin" : "kasir"})
+            {name} ({role === "admin" ? "admin" : role === "driver" ? "driver" : "kasir"})
             <button className="grid size-10 place-items-center" aria-label="Keluar"><LogOut size={18} /></button>
           </form>
         </div>

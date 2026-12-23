@@ -3,19 +3,21 @@ import { useState } from "react";
 import { deleteZone, saveDeliveryAssignment, savePrices, saveSettings, saveZone } from "@/app/actions/admin";
 import type { DeliveryStaffAssignment, MenuItem, Settings, Zone } from "@/lib/types";
 
-export default function SettingsManager({ settings, zones, items, assignments }: {
+export default function SettingsManager({ settings, zones, items, assignments, readOnly = false }: {
   settings: Settings; zones: Zone[]; items: MenuItem[]; assignments: DeliveryStaffAssignment[];
+  readOnly?: boolean;
 }) {
   return (
     <div className="max-w-3xl space-y-6">
       <h1 className="font-display text-2xl">Pengaturan</h1>
-      <General settings={settings} />
+      {readOnly && <p className="rounded-xl bg-neutral-100 p-3 text-sm text-neutral-600">Mode lihat saja. Hanya admin dan kasir yang dapat mengubah pengaturan.</p>}
+      <General settings={settings} readOnly={readOnly} />
       <section className="card">
         <h2 className="font-semibold">Biaya pengiriman</h2>
         <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
         <div className="mt-3 space-y-3">
-          {zones.map((z) => <ZoneRow key={z.id} zone={z} />)}
-          <ZoneRow key={`new-${zones.length}`} />
+          {zones.map((z) => <ZoneRow key={z.id} zone={z} readOnly={readOnly} />)}
+          {!readOnly && <ZoneRow key={`new-${zones.length}`} />}
         </div>
       </section>
       <section className="card">
@@ -28,17 +30,18 @@ export default function SettingsManager({ settings, zones, items, assignments }:
               key={zone.id}
               zone={zone}
               assignment={assignments.find((entry) => entry.delivery_zone_id === zone.id)}
+              readOnly={readOnly}
             />
           ))}
           {!zones.length && <p className="text-sm text-neutral-500">Belum ada tujuan pengiriman yang tersedia.</p>}
         </div>
       </section>
-      <Prices items={items} />
+      <Prices items={items} readOnly={readOnly} />
     </div>
   );
 }
 
-function General({ settings }: { settings: Settings }) {
+function General({ settings, readOnly }: { settings: Settings; readOnly: boolean }) {
   const [name, setName] = useState(settings.restaurant_name);
   const [pay, setPay] = useState(settings.payment_info);
   const [rate, setRate] = useState(String(settings.egp_to_idr));
@@ -50,16 +53,16 @@ function General({ settings }: { settings: Settings }) {
       setMsg(r.error ?? "Tersimpan.");
     }}>
       <h2 className="font-semibold">Umum</h2>
-      <label className="block text-sm">Nama restoran<input className="field mt-1" value={name} onChange={(e) => setName(e.target.value)} /></label>
-      <label className="block text-sm">Informasi pembayaran (tampil di checkout)<textarea className="field mt-1" rows={4} value={pay} onChange={(e) => setPay(e.target.value)} placeholder="Contoh: Bayar tunai di kasir, atau transfer ke …" /></label>
-      <label className="block text-sm">Kurs: 1 EGP = … IDR<input className="field mt-1" type="number" step="0.01" min="0" value={rate} onChange={(e) => setRate(e.target.value)} />
+      <label className="block text-sm">Nama restoran<input className="field mt-1" disabled={readOnly} value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="block text-sm">Informasi pembayaran (tampil di checkout)<textarea className="field mt-1" disabled={readOnly} rows={4} value={pay} onChange={(e) => setPay(e.target.value)} placeholder="Contoh: Bayar tunai di kasir, atau transfer ke …" /></label>
+      <label className="block text-sm">Kurs: 1 EGP = … IDR<input className="field mt-1" disabled={readOnly} type="number" step="0.01" min="0" value={rate} onChange={(e) => setRate(e.target.value)} />
         <span className="mt-1 block text-xs text-neutral-500">Dipakai untuk menghitung IDR ongkir aktual dan saran harga IDR. Harga menu tidak berubah otomatis.</span></label>
-      <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>
+      {!readOnly && <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>}
     </form>
   );
 }
 
-function ZoneRow({ zone }: { zone?: Zone }) {
+function ZoneRow({ zone, readOnly }: { zone?: Zone; readOnly: boolean }) {
   const [name, setName] = useState(zone?.name ?? "");
   const [e, setE] = useState(zone?.fee_egp?.toString() ?? "");
   const [i, setI] = useState(zone?.fee_idr?.toString() ?? "");
@@ -67,19 +70,19 @@ function ZoneRow({ zone }: { zone?: Zone }) {
   const [msg, setMsg] = useState("");
   return (
     <div className="rounded-xl border border-neutral-200 p-3" data-testid="zone-row">
-      <input className="field !text-sm" placeholder="Nama area baru" aria-label="Nama area" value={name} onChange={(x) => setName(x.target.value)} />
+      <input className="field !text-sm" disabled={readOnly} placeholder="Nama area baru" aria-label="Nama area" value={name} onChange={(x) => setName(x.target.value)} />
       <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-        <label>EGP<input className="field !text-sm" type="number" min="0" step="0.01" value={e} onChange={(x) => setE(x.target.value)} /></label>
-        <label>IDR<input className="field !text-sm" type="number" min="0" value={i} onChange={(x) => setI(x.target.value)} /></label>
+        <label>EGP<input className="field !text-sm" disabled={readOnly} type="number" min="0" step="0.01" value={e} onChange={(x) => setE(x.target.value)} /></label>
+        <label>IDR<input className="field !text-sm" disabled={readOnly} type="number" min="0" value={i} onChange={(x) => setI(x.target.value)} /></label>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={active} onChange={(x) => setActive(x.target.checked)} /> Aktif</label>
-        <button type="button" className="btn-line !text-xs" onClick={async () => {
+        <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" disabled={readOnly} checked={active} onChange={(x) => setActive(x.target.checked)} /> Aktif</label>
+        {!readOnly && <button type="button" className="btn-line !text-xs" onClick={async () => {
           setMsg("Menyimpan…");
           const r = await saveZone({ id: zone?.id, name, is_active: active, fee_egp: e === "" ? null : Number(e), fee_idr: i === "" ? null : Number(i) });
           setMsg(r.error ?? "Tersimpan.");
-        }}>{zone ? "Simpan" : "Tambah area"}</button>
-        {zone && <button type="button" className="btn !text-xs text-red-700" onClick={async () => {
+        }}>{zone ? "Simpan" : "Tambah area"}</button>}
+        {!readOnly && zone && <button type="button" className="btn !text-xs text-red-700" onClick={async () => {
           if (!confirm(`Hapus area ${zone.name}?`)) return;
           const r = await deleteZone(zone.id);
           if (r.error) setMsg(r.error);
@@ -90,7 +93,7 @@ function ZoneRow({ zone }: { zone?: Zone }) {
   );
 }
 
-function DeliveryStaffRow({ zone, assignment }: { zone: Zone; assignment?: DeliveryStaffAssignment }) {
+function DeliveryStaffRow({ zone, assignment, readOnly }: { zone: Zone; assignment?: DeliveryStaffAssignment; readOnly: boolean }) {
   const [name, setName] = useState(assignment?.staff_name ?? "");
   const [phone, setPhone] = useState(assignment?.staff_phone ?? "");
   const [active, setActive] = useState(assignment?.is_active ?? true);
@@ -100,17 +103,17 @@ function DeliveryStaffRow({ zone, assignment }: { zone: Zone; assignment?: Deliv
       <p className="mb-2 text-sm font-medium">{zone.name}{zone.is_active ? "" : " (nonaktif)"}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="text-xs">Nama petugas
-          <input className="field !text-sm" aria-label={`Nama petugas ${zone.name}`} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field !text-sm" disabled={readOnly} aria-label={`Nama petugas ${zone.name}`} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="text-xs">Nomor telepon/HP
-          <input className="field !text-sm" type="tel" aria-label={`Nomor petugas ${zone.name}`} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input className="field !text-sm" disabled={readOnly} type="tel" aria-label={`Nomor petugas ${zone.name}`} value={phone} onChange={(e) => setPhone(e.target.value)} />
         </label>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <label className="flex min-h-10 items-center gap-2 text-xs">
-          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> Aktif untuk pesanan baru
+          <input type="checkbox" disabled={readOnly} checked={active} onChange={(e) => setActive(e.target.checked)} /> Aktif untuk pesanan baru
         </label>
-        <button type="button" className="btn-dark !text-xs" onClick={async () => {
+        {!readOnly && <button type="button" className="btn-dark !text-xs" onClick={async () => {
           setMsg("Menyimpan…");
           const result = await saveDeliveryAssignment({
             delivery_zone_id: zone.id,
@@ -119,14 +122,14 @@ function DeliveryStaffRow({ zone, assignment }: { zone: Zone; assignment?: Deliv
             is_active: active,
           });
           setMsg(result.error ?? "Tersimpan untuk pesanan baru.");
-        }}>Simpan petugas</button>
+        }}>Simpan petugas</button>}
         <span className="text-xs text-neutral-500">{msg}</span>
       </div>
     </div>
   );
 }
 
-function Prices({ items }: { items: MenuItem[] }) {
+function Prices({ items, readOnly }: { items: MenuItem[]; readOnly: boolean }) {
   const [edits, setEdits] = useState<Record<string, { e: string; i: string }>>({});
   const [msg, setMsg] = useState("");
   const [search, setSearch] = useState("");
@@ -141,13 +144,13 @@ function Prices({ items }: { items: MenuItem[] }) {
           return (
             <div key={v.id} className="grid grid-cols-[1fr_5rem_6.5rem] items-center gap-2 py-2">
               <span className="text-xs">{m.name}{v.name && ` (${v.name})`}</span>
-              <input className="field !px-2 !text-sm" type="number" min="0" step="0.01" aria-label={`EGP ${m.name} ${v.name}`} value={cur.e} onChange={(x) => setEdits({ ...edits, [v.id]: { ...cur, e: x.target.value } })} />
-              <input className="field !px-2 !text-sm" type="number" min="0" aria-label={`IDR ${m.name} ${v.name}`} value={cur.i} onChange={(x) => setEdits({ ...edits, [v.id]: { ...cur, i: x.target.value } })} />
+              <input className="field !px-2 !text-sm" disabled={readOnly} type="number" min="0" step="0.01" aria-label={`EGP ${m.name} ${v.name}`} value={cur.e} onChange={(x) => setEdits({ ...edits, [v.id]: { ...cur, e: x.target.value } })} />
+              <input className="field !px-2 !text-sm" disabled={readOnly} type="number" min="0" aria-label={`IDR ${m.name} ${v.name}`} value={cur.i} onChange={(x) => setEdits({ ...edits, [v.id]: { ...cur, i: x.target.value } })} />
             </div>
           );
         }))}
       </div>
-      <div className="mt-3 flex items-center gap-3">
+      {!readOnly && <div className="mt-3 flex items-center gap-3">
         <button className="btn-dark" disabled={!count} onClick={async () => {
           if (Object.values(edits).some((x) => x.e === "" || x.i === "")) return setMsg("Harga tidak boleh kosong.");
           setMsg("Menyimpan…");
@@ -156,7 +159,7 @@ function Prices({ items }: { items: MenuItem[] }) {
           setMsg("Tersimpan."); setEdits({});
         }}>Simpan {count ? `${count} perubahan` : "perubahan"}</button>
         <span className="text-sm text-neutral-500">{msg}</span>
-      </div>
+      </div>}
     </section>
   );
 }

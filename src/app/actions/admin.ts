@@ -92,9 +92,17 @@ export async function getDashboardSalesStats(period: string, date: string | null
 
 // ---------- Pesanan (admin & kasir) ----------
 export async function setOrderStatus(orderId: string, status: string): Promise<Result> {
-  const { db } = await requireStaff();
+  const { db, role } = await requireStaff(["admin", "cashier", "driver"]);
   const s = z.enum(["accepted", "preparing", "ready", "completed", "cancelled"]).safeParse(status);
   if (!s.success || !id.safeParse(orderId).success) return { error: "Status tidak valid." };
+  if (role === "driver") {
+    if (s.data === "cancelled") return { error: "Driver tidak dapat membatalkan pesanan." };
+    const { data, error } = await db.from("orders").update({ status: s.data })
+      .eq("id", orderId).eq("type", "delivery").select("id").maybeSingle();
+    if (error) return fail(error, "Gagal mengubah status pesanan delivery.");
+    if (!data) return { error: "Driver hanya dapat mengubah status pesanan delivery." };
+    return {};
+  }
   const { error } = await db.from("orders").update({ status: s.data }).eq("id", orderId);
   return fail(error, "Gagal mengubah status. Mungkin sudah diubah kasir lain; muat ulang halaman.");
 }

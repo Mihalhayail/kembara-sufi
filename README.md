@@ -15,10 +15,11 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | Keranjang & checkout | `/cart`, `/checkout` | Publik |
 | Status pesanan | `/order/<token-acak>` | Pemegang link |
 | Dashboard | `/admin` | Admin (verifikasi ulang password) |
-| Pesanan realtime + struk | `/admin/orders` | Admin, kasir |
+| Pesanan realtime | `/admin/orders` | Admin, kasir, driver (hanya delivery untuk driver) |
+| Cetak struk | `/admin/receipt/<id>` | Admin, kasir |
 | Kelola menu | `/admin/menu` | Admin, kasir |
 | Meja & QR Code | `/admin/tables` | Admin, kasir |
-| Pengaturan | `/admin/settings` | Admin, kasir |
+| Pengaturan | `/admin/settings` | Admin, kasir; driver (lihat saja) |
 
 ## 1. Menghubungkan Supabase
 
@@ -34,7 +35,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    8. `supabase/migrations/0008_dashboard_unlock.sql` — batasi akses statistik dashboard ke server setelah verifikasi password admin
    9. `supabase/migrations/0009_rbac_staff_except_dashboard.sql` — beri akses penuh area operasional kepada staf selain Dashboard
    10. `supabase/migrations/0010_booking_arrival_time.sql` — Pelanggan yang booking harus menetapkan jam kedatangannya
-   
+   11. `supabase/migrations/0011_driver_role.sql` — role driver, pembatasan akses, dan izin pesanan delivery
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).
@@ -48,6 +49,14 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 
    Untuk kasir, ulangi langkah 4–5 dengan `'cashier'` sebagai role. Kasir dapat mengakses
    semua halaman dan fitur operasional kecuali Dashboard.
+   Untuk driver, buat user lalu tambahkan ke `staff` dengan role `'driver'`:
+
+   ```sql
+   insert into public.staff (user_id, name, role)
+   select id, 'Nama Driver', 'driver' from auth.users where email = 'driver@contoh.com';
+   ```
+
+   Driver hanya dapat membuka Pesanan (khusus pesanan delivery, dapat memperbarui status) dan Pengaturan dalam mode lihat saja.
 6. **Database → Publications → `supabase_realtime`**: pastikan tabel `orders` tercentang
    (migration sudah mencoba menambahkannya).
 7. **Storage**: pastikan bucket `menu-images` ada dan berstatus Public.
