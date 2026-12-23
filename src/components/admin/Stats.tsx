@@ -267,7 +267,7 @@ export default function Stats() {
               setUnlockError("");
               try {
                 const result = await verifyDashboardAdminPassword(unlockEmail, unlockPassword);
-                if (result.error) {
+                if ("error" in result) {
                   setUnlockError(result.error);
                   return;
                 }
@@ -281,6 +281,8 @@ export default function Stats() {
                 setUnlockPassword("");
                 setError(false);
                 setUnlocked(true);
+              } catch {
+                setUnlockError("Verifikasi tidak dapat dilakukan. Periksa koneksi lalu coba lagi.");
               } finally {
                 setVerifying(false);
               }
