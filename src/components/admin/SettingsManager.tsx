@@ -17,7 +17,7 @@ export default function SettingsManager({ settings, zones, items, assignments, r
         <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
         <div className="mt-3 space-y-3">
           {zones.map((z) => <ZoneRow key={z.id} zone={z} readOnly={readOnly} />)}
-          {!readOnly && <ZoneRow key={`new-${zones.length}`} />}
+          {!readOnly && <ZoneRow key={`new-${zones.length}`} readOnly={false} />}
         </div>
       </section>
       <section className="card">
