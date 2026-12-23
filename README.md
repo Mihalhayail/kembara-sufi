@@ -10,10 +10,10 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 
 | Halaman | Alamat | Akses |
 |---|---|---|
-| Menu pelanggan | `/menu` | Publik |
-| Menu dari QR meja | `/menu?table=TABLE_001` | Publik |
-| Keranjang & checkout | `/cart`, `/checkout` | Publik |
-| Status pesanan | `/order/<token-acak>` | Pemegang link |
+| Menu pelanggan | `/menu` | Publik, pukul 11.00–19.30 waktu Kairo |
+| Menu dari QR meja | `/menu?table=TABLE_001` | Publik, pukul 11.00–19.30 waktu Kairo |
+| Keranjang & checkout | `/cart`, `/checkout` | Publik, pukul 11.00–19.30 waktu Kairo |
+| Status pesanan | `/order/<token-acak>` | Pemegang link, pukul 11.00–19.30 waktu Kairo |
 | Dashboard | `/admin` | Admin (verifikasi ulang password) |
 | Pesanan realtime | `/admin/orders` | Admin, kasir, driver (hanya delivery untuk driver) |
 | Cetak struk | `/admin/receipt/<id>` | Admin, kasir |

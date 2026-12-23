@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isStoreOpen } from "@/lib/store-hours";
 
 export async function validateTable(code: string) {
   if (!/^[A-Za-z0-9_-]{3,64}$/.test(code)) return null;
@@ -42,6 +43,9 @@ const messages: Record<string, string> = {
 };
 
 export async function placeOrder(input: unknown): Promise<{ token: string } | { error: string }> {
+  if (!isStoreOpen()) {
+    return { error: "Pemesanan online tutup. Silakan kembali pukul 11.00–19.30 waktu Kairo." };
+  }
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { error: "Data pesanan tidak valid. Periksa kembali isianmu." };
   const isBooking = parsed.data.type === "dine_in" && parsed.data.table_code?.toUpperCase() === "TABLE_000";
