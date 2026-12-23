@@ -21,15 +21,16 @@ export default function MenuView({ categories, items, kind, scanned, booking, ba
 
   const code = scanned?.code;
   useEffect(() => {
+    if (!cart.ready) return;
     if (booking) cart.setTable({ code: "TABLE_000", label: "Booking" });
     else if (scanned) cart.setTable(scanned);
-    else if (badScan) cart.setTable(null);
-  }, [booking, code, badScan]); // eslint-disable-line react-hooks/exhaustive-deps
+    else cart.setTable(null);
+  }, [cart.ready, booking, code]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setSlug("all"), [kind]);
 
   const visible = categories.filter((c) =>
     slug === "all" ? !kind || c.kind === kind : c.slug === slug);
-  const table = scanned ?? (badScan ? null : cart.table);
+  const table = booking ? { code: "TABLE_000", label: "Booking" } : scanned;
 
   return (
     <>
@@ -46,7 +47,17 @@ export default function MenuView({ categories, items, kind, scanned, booking, ba
       <div className="no-scrollbar sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto bg-white px-4 py-3">
         {[{ slug: "all", name: "Semua" }, ...categories].map((c) => (
           <button key={c.slug}
-            onClick={() => { setSlug(c.slug); if (kind) router.replace("/menu", { scroll: false }); window.scrollTo({ top: 0 }); }}
+            onClick={() => {
+              setSlug(c.slug);
+              if (kind) {
+                const params = new URLSearchParams();
+                if (booking) params.set("table", "TABLE_000");
+                else if (scanned) params.set("table", scanned.code);
+                const query = params.toString();
+                router.replace(query ? `/menu?${query}` : "/menu", { scroll: false });
+              }
+              window.scrollTo({ top: 0 });
+            }}
             className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-medium transition ${
               slug === c.slug ? "bg-ink text-white" : "bg-neutral-100 text-neutral-700"}`}>
             {c.name}

@@ -33,6 +33,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    7. `supabase/migrations/0007_delivery_staff_assignments.sql` — pengaturan petugas delivery dan snapshot kontak pada pesanan
    8. `supabase/migrations/0008_dashboard_unlock.sql` — batasi akses statistik dashboard ke server setelah verifikasi password admin
    9. `supabase/migrations/0009_rbac_staff_except_dashboard.sql` — beri akses penuh area operasional kepada staf selain Dashboard
+   10. `supabase/migrations/0010_booking_arrival_time.sql` — Pelanggan yang booking harus menetapkan jam kedatangannya
+   
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).
