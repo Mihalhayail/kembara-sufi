@@ -6,9 +6,9 @@ import { requireStaff } from "@/lib/auth";
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const { name, role } = await requireStaff();
   const links = [
-    ["/admin", "Dashboard"], ["/admin/orders", "Pesanan"],
-    ...(role === "admin" ? [["/admin/menu", "Menu"], ["/admin/tables", "Meja & QR"], ["/admin/settings", "Pengaturan"]] : []),
-    ...(role === "cashier" ? [["/admin/settings", "Petugas Delivery"]] : []),
+    ...(role === "admin" ? [["/admin", "Dashboard"]] : []),
+    ["/admin/orders", "Pesanan"], ["/admin/menu", "Menu"],
+    ["/admin/tables", "Meja & QR"], ["/admin/settings", "Pengaturan"],
   ];
   return (
     <div className="min-h-dvh bg-neutral-50">

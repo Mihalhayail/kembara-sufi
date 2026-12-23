@@ -3,23 +3,21 @@ import { useState } from "react";
 import { deleteZone, saveDeliveryAssignment, savePrices, saveSettings, saveZone } from "@/app/actions/admin";
 import type { DeliveryStaffAssignment, MenuItem, Settings, Zone } from "@/lib/types";
 
-export default function SettingsManager({ settings, zones, items, assignments, isAdmin }: {
-  settings?: Settings; zones: Zone[]; items?: MenuItem[]; assignments: DeliveryStaffAssignment[]; isAdmin: boolean;
+export default function SettingsManager({ settings, zones, items, assignments }: {
+  settings: Settings; zones: Zone[]; items: MenuItem[]; assignments: DeliveryStaffAssignment[];
 }) {
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="font-display text-2xl">{isAdmin ? "Pengaturan" : "Petugas Delivery"}</h1>
-      {isAdmin && settings && <General settings={settings} />}
-      {isAdmin && (
-        <section className="card">
-          <h2 className="font-semibold">Biaya pengiriman</h2>
-          <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
-          <div className="mt-3 space-y-3">
-            {zones.map((z) => <ZoneRow key={z.id} zone={z} />)}
-            <ZoneRow key={`new-${zones.length}`} />
-          </div>
-        </section>
-      )}
+      <h1 className="font-display text-2xl">Pengaturan</h1>
+      <General settings={settings} />
+      <section className="card">
+        <h2 className="font-semibold">Biaya pengiriman</h2>
+        <p className="mt-1 text-xs text-neutral-500">Kosongkan EGP dan IDR untuk area dengan tarif aktual (mis. Uber).</p>
+        <div className="mt-3 space-y-3">
+          {zones.map((z) => <ZoneRow key={z.id} zone={z} />)}
+          <ZoneRow key={`new-${zones.length}`} />
+        </div>
+      </section>
       <section className="card">
         <h2 className="font-semibold">Petugas delivery per tujuan</h2>
         <p className="mt-1 text-xs text-neutral-500">Perubahan berlaku untuk pesanan baru. Nama dan nomor pada pesanan lama tetap tersimpan.</p>
@@ -35,7 +33,7 @@ export default function SettingsManager({ settings, zones, items, assignments, i
           {!zones.length && <p className="text-sm text-neutral-500">Belum ada tujuan pengiriman yang tersedia.</p>}
         </div>
       </section>
-      {isAdmin && items && <Prices items={items} />}
+      <Prices items={items} />
     </div>
   );
 }

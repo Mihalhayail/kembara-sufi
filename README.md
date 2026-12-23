@@ -14,11 +14,11 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 | Menu dari QR meja | `/menu?table=TABLE_001` | Publik |
 | Keranjang & checkout | `/cart`, `/checkout` | Publik |
 | Status pesanan | `/order/<token-acak>` | Pemegang link |
-| Dashboard | `/admin` | Admin, kasir |
+| Dashboard | `/admin` | Admin (verifikasi ulang password) |
 | Pesanan realtime + struk | `/admin/orders` | Admin, kasir |
-| Kelola menu | `/admin/menu` | Admin |
-| Meja & QR Code | `/admin/tables` | Admin |
-| Pengaturan | `/admin/settings` | Admin; kasir (petugas delivery saja) |
+| Kelola menu | `/admin/menu` | Admin, kasir |
+| Meja & QR Code | `/admin/tables` | Admin, kasir |
+| Pengaturan | `/admin/settings` | Admin, kasir |
 
 ## 1. Menghubungkan Supabase
 
@@ -32,6 +32,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    6. `supabase/migrations/0006_dashboard_delivery_breakdown.sql` — rincian dan filter tujuan delivery
    7. `supabase/migrations/0007_delivery_staff_assignments.sql` — pengaturan petugas delivery dan snapshot kontak pada pesanan
    8. `supabase/migrations/0008_dashboard_unlock.sql` — batasi akses statistik dashboard ke server setelah verifikasi password admin
+   9. `supabase/migrations/0009_rbac_staff_except_dashboard.sql` — beri akses penuh area operasional kepada staf selain Dashboard
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).
@@ -43,8 +44,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    select id, 'Owner', 'admin' from auth.users where email = 'emailkamu@contoh.com';
    ```
 
-   Untuk kasir, ulangi langkah 4–5 dengan `'cashier'` sebagai role. Kasir melihat Dashboard,
-   Pesanan, dan halaman Petugas Delivery; pengaturan umum tetap khusus admin.
+   Untuk kasir, ulangi langkah 4–5 dengan `'cashier'` sebagai role. Kasir dapat mengakses
+   semua halaman dan fitur operasional kecuali Dashboard.
 6. **Database → Publications → `supabase_realtime`**: pastikan tabel `orders` tercentang
    (migration sudah mencoba menambahkannya).
 7. **Storage**: pastikan bucket `menu-images` ada dan berstatus Public.

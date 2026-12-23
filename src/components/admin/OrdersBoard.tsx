@@ -81,7 +81,7 @@ function beep(onAudioError: () => void) {
   }
 }
 
-export default function OrdersBoard({ rate, canDelete }: { rate: number; canDelete: boolean }) {
+export default function OrdersBoard({ rate }: { rate: number }) {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [status, setStatus] = useState<OrderStatus | "active" | "all">("active");
   const [type, setType] = useState<OrderType | "all">("all");
@@ -243,7 +243,7 @@ export default function OrdersBoard({ rate, canDelete }: { rate: number; canDele
                 <div className="mt-3 flex flex-wrap gap-2">
                   {next[o.status] && <button className="btn-dark flex-1 !px-3" onClick={() => change(o, next[o.status]!)}>→ {statusLabel[next[o.status]!]}</button>}
                   {next[o.status] && <button className="btn-line !px-3 !text-red-700" onClick={() => change(o, "cancelled")}>Cancel</button>}
-                  {canDelete && status === "all" && ["completed", "cancelled"].includes(o.status) && (
+                  {status === "all" && ["completed", "cancelled"].includes(o.status) && (
                     <button className="btn-line w-full !text-red-700" onClick={() => remove(o)}><Trash2 size={16} /> Hapus riwayat</button>
                   )}
                   <a className="btn-line w-full" target="_blank" href={`/admin/receipt/${o.id}`}><Printer size={16} /> Print Receipt</a>

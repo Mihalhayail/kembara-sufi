@@ -35,7 +35,7 @@ export async function signOut() {
 }
 
 export async function verifyDashboardAdminPassword(email: string, password: string): Promise<{ error: string } | { expiresAt: number }> {
-  const { user: currentUser } = await requireStaff();
+  const { user: currentUser } = await requireAdmin();
   const credentials = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(1).max(256),
@@ -48,7 +48,9 @@ export async function verifyDashboardAdminPassword(email: string, password: stri
     { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } },
   );
   const { data, error } = await auth.auth.signInWithPassword(credentials.data);
-  if (error || !data.user) return { error: "Email atau password akun admin tidak valid." };
+  if (error || !data.user || data.user.id !== currentUser.id) {
+    return { error: "Email atau password akun admin tidak valid." };
+  }
 
   const { data: admin, error: roleError } = await createAdminClient()
     .from("staff")
@@ -72,7 +74,7 @@ const dashboardStatsInput = z.object({
 }).refine((value) => value.period !== "date" || value.date !== null);
 
 export async function getDashboardSalesStats(period: string, date: string | null) {
-  const { user } = await requireStaff();
+  const { user } = await requireAdmin();
   if (!(await isDashboardUnlockedForUser(user.id))) return { locked: true as const };
   const input = dashboardStatsInput.safeParse({ period, date });
   if (!input.success) return { error: "Filter dashboard tidak valid." };
@@ -98,7 +100,7 @@ export async function setOrderStatus(orderId: string, status: string): Promise<R
 }
 
 export async function deleteOrder(orderId: string): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const parsedId = id.safeParse(orderId);
   if (!parsedId.success) return { error: "ID pesanan tidak valid." };
   const { data, error } = await db.from("orders").delete()
@@ -123,7 +125,7 @@ export async function logPrint(orderId: string, paper: string) {
   return fail(error, "Gagal mencatat log cetak.");
 }
 
-// ---------- Menu (admin) ----------
+// ---------- Menu (admin & kasir) ----------
 const itemSchema = z.object({
   id: id.optional(),
   category_id: id,
@@ -140,7 +142,7 @@ const itemSchema = z.object({
 });
 
 export async function saveMenuItem(input: unknown): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const p = itemSchema.safeParse(input);
   if (!p.success) return { error: "Periksa isian: nama wajib, harga harus angka, dan nama variasi tidak boleh sama." };
   const { id: itemId, variants, ...fields } = p.data;
@@ -171,7 +173,7 @@ export async function saveMenuItem(input: unknown): Promise<Result> {
 }
 
 export async function deleteMenuItem(itemId: string): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   // RLS select menyembunyikan baris is_deleted, jadi hapus permanen.
   // Riwayat pesanan aman: order_items menyimpan salinan nama & harga.
   const { error } = await db.from("menu_items").delete().eq("id", id.parse(itemId));
@@ -179,9 +181,9 @@ export async function deleteMenuItem(itemId: string): Promise<Result> {
   return fail(error, "Gagal menghapus menu.");
 }
 
-// ---------- Meja (admin) ----------
+// ---------- Meja (admin & kasir) ----------
 export async function addTable(label: string, code: string): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const p = z.object({
     label: z.string().trim().min(1).max(60), code: z.string().trim().regex(/^[A-Za-z0-9_-]{3,64}$/),
   }).safeParse({ label, code });
@@ -193,22 +195,22 @@ export async function addTable(label: string, code: string): Promise<Result> {
 }
 
 export async function setTableActive(tableId: string, active: boolean): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const { error } = await db.from("restaurant_tables").update({ is_active: active }).eq("id", id.parse(tableId));
   revalidatePath("/admin/tables");
   return fail(error, "Gagal mengubah meja.");
 }
 
 export async function deleteTable(tableId: string): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const { error } = await db.from("restaurant_tables").delete().eq("id", id.parse(tableId));
   revalidatePath("/admin/tables");
   return fail(error, "Gagal menghapus meja.");
 }
 
-// ---------- Pengaturan (admin) ----------
+// ---------- Pengaturan (admin & kasir) ----------
 export async function saveSettings(input: unknown): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const p = z.object({
     restaurant_name: z.string().trim().min(1).max(100),
     payment_info: z.string().trim().max(2000),
@@ -221,7 +223,7 @@ export async function saveSettings(input: unknown): Promise<Result> {
 }
 
 export async function saveZone(input: unknown): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const p = z.object({
     id: id.optional(), name: z.string().trim().min(1).max(100),
     fee_egp: egp.nullable(), fee_idr: idr.nullable(), is_active: z.boolean(),
@@ -258,14 +260,14 @@ export async function saveDeliveryAssignment(input: unknown): Promise<Result> {
 }
 
 export async function deleteZone(zoneId: string): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const { error } = await db.from("delivery_zones").delete().eq("id", id.parse(zoneId));
   revalidatePath("/admin/settings");
   return fail(error, "Gagal menghapus area pengiriman.");
 }
 
 export async function savePrices(rows: unknown): Promise<Result> {
-  const { db } = await requireAdmin();
+  const { db } = await requireStaff();
   const p = z.array(z.object({ id, price_egp: egp, price_idr: idr })).max(1000).safeParse(rows);
   if (!p.success) return { error: "Semua harga harus berupa angka (IDR tanpa desimal)." };
   for (const r of p.data) {

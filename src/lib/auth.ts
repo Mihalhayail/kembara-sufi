@@ -13,6 +13,6 @@ export async function requireStaff() {
 
 export async function requireAdmin() {
   const s = await requireStaff();
-  if (s.role !== "admin") redirect("/admin");
+  if (s.role !== "admin") redirect("/admin/orders");
   return s;
 }
