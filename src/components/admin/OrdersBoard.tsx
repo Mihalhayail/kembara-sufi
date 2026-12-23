@@ -10,6 +10,13 @@ import { useLive } from "./useLive";
 const next: Partial<Record<OrderStatus, OrderStatus>> = {
   pending: "accepted", accepted: "preparing", preparing: "ready", ready: "completed",
 };
+function statusBadgeClass(status: OrderStatus) {
+  switch (status.toLowerCase()) {
+    case "cancelled": return "bg-red-100 text-red-800";
+    case "completed": return "bg-green-100 text-green-800";
+    default: return "bg-gold-soft text-gold-dark";
+  }
+}
 const soundPreferenceKey = "kembara-sufi-orders-sound";
 const audioErrorMessage = "Browser memblokir suara otomatis. Klik tombol Suara untuk mengizinkan audio.";
 const operationalTimeZone = "Africa/Cairo";
@@ -203,7 +210,7 @@ export default function OrdersBoard({ rate }: { rate: number }) {
                     <p className="font-semibold">{o.order_number}</p>
                     <p className="text-xs text-neutral-500">{dateTime(o.created_at)}</p>
                   </div>
-                  <span className="rounded-full bg-gold-soft px-3 py-1 text-xs font-semibold text-gold-dark">{statusLabel[o.status]}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${statusBadgeClass(o.status)}`}>{statusLabel[o.status]}</span>
                 </div>
                 <p className="mt-2 text-sm font-medium">{typeLabel[o.type]}{o.table_label && ` · ${o.table_label}`}</p>
                 {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
