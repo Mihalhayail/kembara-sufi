@@ -25,6 +25,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
   const [bookingErrors, setBookingErrors] = useState<{ name?: string; arrivalTime?: string }>({});
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [deliveryErrors, setDeliveryErrors] = useState<{ name?: string; phone?: string; address?: string }>({});
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -42,6 +43,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
 
   const type: OrderType = chosen ?? (c.table ? "dine_in" : "takeaway");
   const bookingMode = type === "dine_in" && c.table?.code.toUpperCase() === "TABLE_000";
+  const nameError = bookingMode ? bookingErrors.name : type === "delivery" ? deliveryErrors.name : undefined;
   const zone = type === "delivery" ? zones.find((z) => z.id === zoneId) : undefined;
   const totalEgp = c.totalEgp + Number(zone?.fee_egp ?? 0);
   const totalIdr = c.totalIdr + Number(zone?.fee_idr ?? 0);
@@ -57,6 +59,18 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
       setBookingErrors(nextErrors);
       if (nextErrors.name || nextErrors.arrivalTime) return;
     }
+    if (type === "delivery") {
+      const trimmedPhone = phone.trim();
+      const nextErrors = {
+        name: name.trim() ? undefined : "Nama pelanggan wajib diisi untuk delivery.",
+        phone: /^\+?[\d\s()-]{7,}$/.test(trimmedPhone) && /\d/.test(trimmedPhone)
+          ? undefined
+          : "Nomor telepon wajib diisi dengan format yang valid.",
+        address: address.trim() ? undefined : "Alamat pengiriman wajib diisi.",
+      };
+      setDeliveryErrors(nextErrors);
+      if (nextErrors.name || nextErrors.phone || nextErrors.address) return;
+    }
     setSending(true);
     ref.current ||= uuid();
     try {
@@ -64,10 +78,10 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         client_ref: ref.current, type,
         table_code: type === "dine_in" ? c.table?.code : undefined,
         zone_id: zone?.id,
-        customer_name: bookingMode ? name.trim() : type === "dine_in" ? name || undefined : name,
+        customer_name: bookingMode || type === "delivery" ? name.trim() : type === "dine_in" ? name || undefined : name,
         arrival_time: bookingMode ? arrivalTime : undefined,
-        customer_phone: phone || undefined,
-        delivery_address: type === "delivery" ? address : undefined,
+        customer_phone: phone.trim() || undefined,
+        delivery_address: type === "delivery" ? address.trim() : undefined,
         note: note || undefined,
         expected_total_egp: totalEgp, expected_total_idr: totalIdr,
         items: c.lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity, note: l.note || undefined })),
@@ -105,16 +119,18 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
       <div className="space-y-3">
         <label className="block text-sm font-medium">Nama {bookingMode ? "pelanggan" : type === "dine_in" ? "(opsional)" : ""}
           <input className="field mt-1" name="name" required={bookingMode || type !== "dine_in"} maxLength={100}
-            aria-invalid={Boolean(bookingErrors.name)} aria-describedby={bookingErrors.name ? "booking-name-error" : undefined}
+            aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "checkout-name-error" : undefined}
             onInvalid={() => {
               if (bookingMode) setBookingErrors((errors) => ({ ...errors, name: "Nama pelanggan wajib diisi." }));
+              if (type === "delivery") setDeliveryErrors((errors) => ({ ...errors, name: "Nama pelanggan wajib diisi untuk delivery." }));
             }}
             value={name} onChange={(e) => {
               setName(e.target.value);
               if (bookingErrors.name) setBookingErrors((errors) => ({ ...errors, name: undefined }));
+              if (deliveryErrors.name) setDeliveryErrors((errors) => ({ ...errors, name: undefined }));
             }} />
         </label>
-        {bookingErrors.name && <p id="booking-name-error" role="alert" className="text-sm text-red-700">{bookingErrors.name}</p>}
+        {nameError && <p id="checkout-name-error" role="alert" className="text-sm text-red-700">{nameError}</p>}
         {bookingMode && (
           <>
             <label className="block text-sm font-medium">Jam kedatangan
@@ -132,9 +148,19 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         )}
         {type !== "dine_in" && (
           <label className="block text-sm font-medium">Nomor telepon {type === "takeaway" && "(opsional)"}
-            <input className="field mt-1" name="phone" type="tel" required={type === "delivery"} maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input className="field mt-1" name="phone" type="tel" required={type === "delivery"} maxLength={30}
+              aria-invalid={Boolean(deliveryErrors.phone)}
+              aria-describedby={deliveryErrors.phone ? "delivery-phone-error" : undefined}
+              onInvalid={() => {
+                if (type === "delivery") setDeliveryErrors((errors) => ({ ...errors, phone: "Nomor telepon wajib diisi." }));
+              }}
+              value={phone} onChange={(e) => {
+                setPhone(e.target.value);
+                if (deliveryErrors.phone) setDeliveryErrors((errors) => ({ ...errors, phone: undefined }));
+              }} />
           </label>
         )}
+        {type === "delivery" && deliveryErrors.phone && <p id="delivery-phone-error" role="alert" className="text-sm text-red-700">{deliveryErrors.phone}</p>}
         {type === "delivery" && (
           <>
             <label className="block text-sm font-medium">Area pengiriman
@@ -146,8 +172,16 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
               </select>
             </label>
             <label className="block text-sm font-medium">Alamat pengiriman
-              <textarea className="field mt-1" name="address" required rows={3} maxLength={500} value={address} onChange={(e) => setAddress(e.target.value)} />
+              <textarea className="field mt-1" name="address" required rows={3} maxLength={500}
+                aria-invalid={Boolean(deliveryErrors.address)}
+                aria-describedby={deliveryErrors.address ? "delivery-address-error" : undefined}
+                onInvalid={() => setDeliveryErrors((errors) => ({ ...errors, address: "Alamat pengiriman wajib diisi." }))}
+                value={address} onChange={(e) => {
+                  setAddress(e.target.value);
+                  if (deliveryErrors.address) setDeliveryErrors((errors) => ({ ...errors, address: undefined }));
+                }} />
             </label>
+            {deliveryErrors.address && <p id="delivery-address-error" role="alert" className="text-sm text-red-700">{deliveryErrors.address}</p>}
           </>
         )}
         <label className="block text-sm font-medium">Catatan pesanan (opsional)

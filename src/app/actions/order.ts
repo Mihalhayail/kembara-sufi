@@ -51,8 +51,13 @@ export async function placeOrder(input: unknown): Promise<{ token: string } | { 
   if (isBooking && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.data.arrival_time ?? "")) {
     return { error: "Jam kedatangan wajib diisi dengan format waktu yang valid." };
   }
-  if (parsed.data.type === "delivery" && !/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone ?? "")) {
-    return { error: "Nomor telepon tidak valid." };
+  if (parsed.data.type === "delivery") {
+    if (!parsed.data.customer_name) return { error: "Nama pelanggan wajib diisi untuk delivery." };
+    if (!parsed.data.customer_phone) return { error: "Nomor telepon wajib diisi untuk delivery." };
+    if (!/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone) || !/\d/.test(parsed.data.customer_phone)) {
+      return { error: "Nomor telepon tidak valid." };
+    }
+    if (!parsed.data.delivery_address) return { error: "Alamat pengiriman wajib diisi." };
   }
   const { data, error } = await createAdminClient().rpc("create_order", { p: parsed.data });
   if (error) {
