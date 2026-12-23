@@ -6,18 +6,22 @@ function timeToMinutes(value: string) {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-export function isStoreOpen(at: Date, opensAt: string, closesAt: string) {
+export function isStoreOpen(at: Date, opensAt: string, closesAt: string, temporarilyClosed = false) {
+  if (temporarilyClosed) return false;
   const parts = new Intl.DateTimeFormat("en", {
     timeZone: storeTimeZone,
     hour: "2-digit",
     minute: "2-digit",
+    weekday: "long",
     hourCycle: "h23",
   }).formatToParts(at);
   const hour = Number(parts.find((part) => part.type === "hour")?.value);
   const minute = Number(parts.find((part) => part.type === "minute")?.value);
+  const weekday = parts.find((part) => part.type === "weekday")?.value;
   if (!Number.isInteger(hour) || !Number.isInteger(minute)) {
     throw new Error("Tidak dapat menentukan waktu operasional Kairo.");
   }
+  if (weekday === "Saturday") return false;
   const minutesSinceMidnight = hour * 60 + minute;
   const openingMinute = timeToMinutes(opensAt);
   const closingMinute = timeToMinutes(closesAt);

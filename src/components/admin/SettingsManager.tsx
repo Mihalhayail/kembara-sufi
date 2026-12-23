@@ -47,6 +47,7 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
   const [rate, setRate] = useState(String(settings.egp_to_idr));
   const [opensAt, setOpensAt] = useState(settings.store_opens_at.slice(0, 5));
   const [closesAt, setClosesAt] = useState(settings.store_closes_at.slice(0, 5));
+  const [temporarilyClosed, setTemporarilyClosed] = useState(settings.temporarily_closed);
   const [msg, setMsg] = useState("");
   return (
     <form className="card space-y-3" onSubmit={async (e) => {
@@ -54,6 +55,7 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
       const r = await saveSettings({
         restaurant_name: name, payment_info: pay, egp_to_idr: Number(rate),
         store_opens_at: opensAt, store_closes_at: closesAt,
+        temporarily_closed: temporarilyClosed,
       });
       setMsg(r.error ?? "Tersimpan.");
     }}>
@@ -72,6 +74,12 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
         </label>
         <p className="text-xs text-neutral-500 sm:col-span-2">Pemesanan dibuka pada jam buka dan ditutup tepat pada jam tutup. Jam tutup setelah tengah malam juga didukung.</p>
       </fieldset>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" disabled={readOnly} checked={temporarilyClosed}
+          onChange={(e) => setTemporarilyClosed(e.target.checked)} />
+        Tutup website sementara karena libur mendadak
+      </label>
+      <p className="text-xs text-neutral-500">Jika dicentang, seluruh halaman pelanggan dan pemesanan ditutup sampai opsi ini dinonaktifkan. Halaman admin tetap dapat dibuka.</p>
       {!readOnly && <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>}
     </form>
   );

@@ -10,10 +10,10 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
 
 | Halaman | Alamat | Akses |
 |---|---|---|
-| Menu pelanggan | `/menu` | Publik, pukul 11.00–19.30 waktu Kairo |
-| Menu dari QR meja | `/menu?table=TABLE_001` | Publik, pukul 11.00–19.30 waktu Kairo |
-| Keranjang & checkout | `/cart`, `/checkout` | Publik, pukul 11.00–19.30 waktu Kairo |
-| Status pesanan | `/order/<token-acak>` | Pemegang link, pukul 11.00–19.30 waktu Kairo |
+| Menu pelanggan | `/menu` | Publik sesuai jam di Pengaturan; tutup setiap Sabtu |
+| Menu dari QR meja | `/menu?table=TABLE_001` | Publik sesuai jam di Pengaturan; tutup setiap Sabtu |
+| Keranjang & checkout | `/cart`, `/checkout` | Publik sesuai jam di Pengaturan; tutup setiap Sabtu |
+| Status pesanan | `/order/<token-acak>` | Pemegang link sesuai jam di Pengaturan; tutup setiap Sabtu |
 | Dashboard | `/admin` | Admin (verifikasi ulang password) |
 | Pesanan realtime | `/admin/orders` | Admin, kasir, driver (hanya delivery untuk driver) |
 | Cetak struk | `/admin/receipt/<id>` | Admin, kasir |
@@ -38,6 +38,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    11. `supabase/migrations/0011_driver_role.sql` — role driver, pembatasan akses, dan izin pesanan delivery
    12. `supabase/migrations/0012_order_completion_audit.sql` — catat akun, role, dan waktu saat pesanan diselesaikan
    13. `supabase/migrations/0013_store_operating_hours.sql` — simpan jam buka dan tutup yang dapat diatur admin
+   14. `supabase/migrations/0014_temporary_store_closure.sql` — opsi penutupan sementara saat libur mendadak
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).

@@ -225,10 +225,11 @@ export async function saveSettings(input: unknown): Promise<Result> {
     egp_to_idr: z.number().positive().max(1_000_000),
     store_opens_at: z.iso.time({ precision: -1 }),
     store_closes_at: z.iso.time({ precision: -1 }),
+    temporarily_closed: z.boolean(),
   }).refine((value) => value.store_opens_at !== value.store_closes_at, {
     message: "Jam buka dan tutup tidak boleh sama.",
   }).safeParse(input);
-  if (!p.success) return { error: "Lengkapi nama restoran, kurs yang valid, dan jam buka/tutup yang berbeda." };
+  if (!p.success) return { error: "Lengkapi nama restoran, kurs dan jam operasional yang valid." };
   const { error } = await db.from("settings").update(p.data).eq("id", 1);
   revalidatePath("/admin/settings");
   return fail(error, "Gagal menyimpan pengaturan.");

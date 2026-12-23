@@ -20,14 +20,14 @@ export async function proxy(request: NextRequest) {
   if (!isAdminPath) {
     const { data, error } = await supabase
       .from("settings")
-      .select("store_opens_at, store_closes_at")
+      .select("store_opens_at, store_closes_at, temporarily_closed")
       .eq("id", 1)
       .single();
     if (error) {
       console.error("Gagal memuat jam operasional.", error);
       return NextResponse.json({ error: "Jam operasional sementara tidak dapat diverifikasi." }, { status: 503 });
     }
-    if (!isStoreOpen(new Date(), data.store_opens_at, data.store_closes_at)) {
+    if (!isStoreOpen(new Date(), data.store_opens_at, data.store_closes_at, data.temporarily_closed)) {
       return NextResponse.rewrite(new URL("/closed", request.url));
     }
     return response;

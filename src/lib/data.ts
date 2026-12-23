@@ -5,7 +5,7 @@ import type { Category, MenuItem, Settings, Zone } from "./types";
 export async function getSettings(): Promise<Settings> {
   const db = await createClient();
   const { data, error } = await db.from("settings")
-    .select("restaurant_name, payment_info, egp_to_idr, store_opens_at, store_closes_at").single();
+    .select("restaurant_name, payment_info, egp_to_idr, store_opens_at, store_closes_at, temporarily_closed").single();
   if (error) throw new Error(`Gagal memuat pengaturan: ${error.message}`);
   return data as Settings;
 }
