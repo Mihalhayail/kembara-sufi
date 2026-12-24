@@ -225,12 +225,12 @@ export default function Stats() {
           {type === "delivery" && deliveryPaymentSummary && (
             <div className="mt-3 grid gap-2 border-t border-gold/20 pt-3 text-sm sm:grid-cols-2">
               <div>
-                <p className="font-medium">Cash</p>
-                <p>{egp(deliveryPaymentSummary.cash_egp)} · {idr(deliveryPaymentSummary.cash_idr)}</p>
+                <p className="font-medium">Cash (EGP)</p>
+                <p>{egp(deliveryPaymentSummary.cash_egp)}</p>
               </div>
               <div>
-                <p className="font-medium">Transfer</p>
-                <p>{egp(deliveryPaymentSummary.transfer_egp)} · {idr(deliveryPaymentSummary.transfer_idr)}</p>
+                <p className="font-medium">Transfer (IDR)</p>
+                <p>{idr(deliveryPaymentSummary.transfer_idr)}</p>
               </div>
               <p className="text-xs text-neutral-500 sm:col-span-2">Pesanan lama sebelum metode pembayaran dicatat tidak masuk ke rincian Cash/Transfer.</p>
             </div>
@@ -276,8 +276,8 @@ export default function Stats() {
                 <p className="mt-2 font-semibold">{egp(destination.sales_egp)}</p>
                 <p className="text-sm text-neutral-600">{idr(destination.sales_idr)}</p>
                 <div className="mt-2 border-t border-neutral-100 pt-2 text-xs text-neutral-600">
-                  <p>Cash: {egp(destination.sales_cash_egp)} · {idr(destination.sales_cash_idr)}</p>
-                  <p>Transfer: {egp(destination.sales_transfer_egp)} · {idr(destination.sales_transfer_idr)}</p>
+                  <p>Cash (EGP): {egp(destination.sales_cash_egp)}</p>
+                  <p>Transfer (IDR): {idr(destination.sales_transfer_idr)}</p>
                 </div>
               </article>
             ))}
