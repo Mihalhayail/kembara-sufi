@@ -39,6 +39,8 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · Supabase (Postgres, A
    12. `supabase/migrations/0012_order_completion_audit.sql` — catat akun, role, dan waktu saat pesanan diselesaikan
    13. `supabase/migrations/0013_store_operating_hours.sql` — simpan jam buka dan tutup yang dapat diatur admin
    14. `supabase/migrations/0014_temporary_store_closure.sql` — opsi penutupan sementara saat libur mendadak
+   15. `supabase/migrations/0015_delivery_payment_method.sql` — simpan dan wajibkan metode pembayaran untuk delivery
+   16. `supabase/migrations/0016_delivery_payment_sales_stats.sql` — rincian penjualan delivery Cash/Transfer
 
    Jalankan masing-masing **sekali saja**. File ketiga akan bentrok bila diulang.
 3. **Authentication → Sign In / Providers**: matikan pendaftaran publik (*Allow new users to sign up*).
@@ -122,6 +124,8 @@ sendiri belum dibuat.
 - [ ] `/menu?table=NGAWUR` menampilkan peringatan QR tidak valid
 - [ ] Pesanan dine-in masuk ke `/admin/orders` tanpa refresh
 - [ ] Takeaway dan delivery Sabik – Asyir tersimpan dengan total yang benar
+- [ ] Delivery mewajibkan Cash atau Transfer sebelum pesanan dapat dikonfirmasi
+- [ ] Dashboard Delivery menampilkan penjualan selesai terpisah untuk Cash dan Transfer
 - [ ] Delivery Uber: kasir mengisi ongkir, total ikut berubah
 - [ ] Status berjalan Pending → Accepted → Preparing → Ready → Completed
 - [ ] Ubah harga suatu menu: pesanan lama tetap memakai harga lama

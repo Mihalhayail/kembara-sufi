@@ -21,6 +21,7 @@ const schema = z.object({
   customer_phone: text(30),
   arrival_time: text(5),
   delivery_address: text(500),
+  payment_method: z.enum(["cash", "transfer"]).optional(),
   note: text(500),
   expected_total_egp: z.number().nonnegative(),
   expected_total_idr: z.number().int().nonnegative(),
@@ -36,6 +37,7 @@ const messages: Record<string, string> = {
   NAME_REQUIRED: "Nama wajib diisi.",
   ARRIVAL_TIME_REQUIRED: "Jam kedatangan wajib diisi untuk booking.",
   DELIVERY_FIELDS_REQUIRED: "Nama, nomor telepon, dan alamat wajib diisi.",
+  PAYMENT_METHOD_REQUIRED: "Pilih metode pembayaran Cash atau Transfer untuk delivery.",
   INVALID_ZONE: "Pilih area pengiriman.",
   ITEM_UNAVAILABLE: "Ada menu di keranjang yang sudah habis atau dihapus. Periksa keranjangmu.",
   PRICE_CHANGED: "Harga atau ongkir baru saja berubah. Kosongkan keranjang dan pilih ulang menumu.",
@@ -67,6 +69,7 @@ export async function placeOrder(input: unknown): Promise<{ token: string } | { 
     return { error: "Jam kedatangan wajib diisi dengan format waktu yang valid." };
   }
   if (parsed.data.type === "delivery") {
+    if (!parsed.data.payment_method) return { error: "Pilih metode pembayaran Cash atau Transfer untuk delivery." };
     if (!parsed.data.customer_name) return { error: "Nama pelanggan wajib diisi untuk delivery." };
     if (!parsed.data.customer_phone) return { error: "Nomor telepon wajib diisi untuk delivery." };
     if (!/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone) || !/\d/.test(parsed.data.customer_phone)) {

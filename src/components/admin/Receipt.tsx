@@ -48,6 +48,7 @@ export default function Receipt({ order: o, name }: { order: Order; name: string
         <p>Meja: {o.table_label ?? "-"}</p>
         <p>Jenis: {typeLabel[o.type]}</p>
         {o.customer_name && <p>Nama: {o.customer_name}</p>}
+        {o.type === "delivery" && o.payment_method && <p>Pembayaran: {o.payment_method === "cash" ? "Cash" : "Transfer"}</p>}
         {o.arrival_time && <p>Jam kedatangan: {o.arrival_time.slice(0, 5)}</p>}
         {o.customer_phone && <p>Telp: {o.customer_phone}</p>}
         {o.delivery_address && <p className="break-words">Alamat: {o.delivery_zone}, {o.delivery_address}</p>}

@@ -26,6 +26,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
   const [deliveryErrors, setDeliveryErrors] = useState<{ name?: string; phone?: string; address?: string }>({});
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "transfer" | "">("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -69,7 +70,10 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         address: address.trim() ? undefined : "Alamat pengiriman wajib diisi.",
       };
       setDeliveryErrors(nextErrors);
-      if (nextErrors.name || nextErrors.phone || nextErrors.address) return;
+      if (nextErrors.name || nextErrors.phone || nextErrors.address || !paymentMethod) {
+        if (!paymentMethod) setError("Pilih metode pembayaran Cash atau Transfer untuk delivery.");
+        return;
+      }
     }
     setSending(true);
     ref.current ||= uuid();
@@ -82,6 +86,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         arrival_time: bookingMode ? arrivalTime : undefined,
         customer_phone: phone.trim() || undefined,
         delivery_address: type === "delivery" ? address.trim() : undefined,
+        payment_method: type === "delivery" ? paymentMethod : undefined,
         note: note || undefined,
         expected_total_egp: totalEgp, expected_total_idr: totalIdr,
         items: c.lines.map((l) => ({ variant_id: l.variantId, quantity: l.quantity, note: l.note || undefined })),
@@ -163,6 +168,24 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         {type === "delivery" && deliveryErrors.phone && <p id="delivery-phone-error" role="alert" className="text-sm text-red-700">{deliveryErrors.phone}</p>}
         {type === "delivery" && (
           <>
+            <fieldset>
+              <legend className="text-sm font-medium">Metode pembayaran <span className="text-red-700">*</span></legend>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {([
+                  ["cash", "Cash"],
+                  ["transfer", "Transfer"],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className={`flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${paymentMethod === value ? "border-gold bg-gold-soft" : "border-neutral-200"}`}>
+                    <input type="radio" name="payment_method" checked={paymentMethod === value}
+                      onChange={() => { setPaymentMethod(value); setError(""); }} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {!paymentMethod && error.includes("metode pembayaran") && (
+                <p role="alert" className="mt-2 text-sm text-red-700">Pilih Cash atau Transfer sebelum melanjutkan.</p>
+              )}
+            </fieldset>
             <label className="block text-sm font-medium">Area pengiriman
               <select className="field mt-1" name="zone" required value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
                 <option value="">Pilih area</option>

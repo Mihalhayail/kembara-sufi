@@ -22,6 +22,10 @@ type DeliveryDestination = Totals & {
   is_active: boolean | null;
   fee_egp: number | null;
   fee_idr: number | null;
+  sales_cash_egp: number;
+  sales_cash_idr: number;
+  sales_transfer_egp: number;
+  sales_transfer_idr: number;
 };
 type StatsData = Totals & { by_type: CategoryStats[]; delivery_destinations: DeliveryDestination[] };
 
@@ -125,6 +129,14 @@ export default function Stats() {
       sales_egp: total.sales_egp + destination.sales_egp,
       sales_idr: total.sales_idr + destination.sales_idr,
     }), { ...emptyTotals }) ?? null;
+  const deliveryPaymentSummary = stats?.delivery_destinations
+    .filter((destination) => deliverySelection.length === 0 || deliverySelection.includes(destination.key))
+    .reduce((total, destination) => ({
+      cash_egp: total.cash_egp + destination.sales_cash_egp,
+      cash_idr: total.cash_idr + destination.sales_cash_idr,
+      transfer_egp: total.transfer_egp + destination.sales_transfer_egp,
+      transfer_idr: total.transfer_idr + destination.sales_transfer_idr,
+    }), { cash_egp: 0, cash_idr: 0, transfer_egp: 0, transfer_idr: 0 }) ?? null;
   const summary: Totals | null = stats
     ? type === "all" ? stats
       : type === "delivery" ? deliverySummary
@@ -207,9 +219,22 @@ export default function Stats() {
           </div>
         ))}
         <div className="card col-span-2 !border-gold/30 !bg-gold-soft md:col-span-4">
-          <p className="text-xs text-gold-dark">Total penjualan {periodTitle} (pesanan selesai)</p>
+          <p className="text-xs text-gold-dark">Total penjualan {type === "delivery" ? "Delivery " : ""}{periodTitle} (pesanan selesai)</p>
           <p className="mt-2 text-3xl font-semibold">{summary ? egp(summary.sales_egp) : "–"}</p>
           <p className="text-sm text-neutral-600">{summary ? idr(summary.sales_idr) : ""}</p>
+          {type === "delivery" && deliveryPaymentSummary && (
+            <div className="mt-3 grid gap-2 border-t border-gold/20 pt-3 text-sm sm:grid-cols-2">
+              <div>
+                <p className="font-medium">Cash</p>
+                <p>{egp(deliveryPaymentSummary.cash_egp)} · {idr(deliveryPaymentSummary.cash_idr)}</p>
+              </div>
+              <div>
+                <p className="font-medium">Transfer</p>
+                <p>{egp(deliveryPaymentSummary.transfer_egp)} · {idr(deliveryPaymentSummary.transfer_idr)}</p>
+              </div>
+              <p className="text-xs text-neutral-500 sm:col-span-2">Pesanan lama sebelum metode pembayaran dicatat tidak masuk ke rincian Cash/Transfer.</p>
+            </div>
+          )}
         </div>
       </div>
       <section className="mt-6">
@@ -250,6 +275,10 @@ export default function Stats() {
                 <p className="text-sm">Selesai: <b>{destination.completed}</b></p>
                 <p className="mt-2 font-semibold">{egp(destination.sales_egp)}</p>
                 <p className="text-sm text-neutral-600">{idr(destination.sales_idr)}</p>
+                <div className="mt-2 border-t border-neutral-100 pt-2 text-xs text-neutral-600">
+                  <p>Cash: {egp(destination.sales_cash_egp)} · {idr(destination.sales_cash_idr)}</p>
+                  <p>Transfer: {egp(destination.sales_transfer_egp)} · {idr(destination.sales_transfer_idr)}</p>
+                </div>
               </article>
             ))}
           </div>

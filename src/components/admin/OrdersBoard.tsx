@@ -247,6 +247,9 @@ export default function OrdersBoard({ rate, role }: { rate: number; role: StaffR
                   </p>
                 )}
                 {o.customer_name && <p className="text-sm">{o.customer_name}</p>}
+                {o.type === "delivery" && o.payment_method && (
+                  <p className="text-sm">Pembayaran: {o.payment_method === "cash" ? "Cash" : "Transfer"}</p>
+                )}
                 {o.arrival_time && <p className="text-sm">Jam kedatangan: {o.arrival_time.slice(0, 5)}</p>}
                 {o.customer_phone && <a className="block text-sm underline" href={`tel:${o.customer_phone}`}>{o.customer_phone}</a>}
                 {o.delivery_address && <p className="mt-1 whitespace-pre-line text-sm text-neutral-600">{o.delivery_zone}: {o.delivery_address}</p>}

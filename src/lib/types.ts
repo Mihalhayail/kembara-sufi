@@ -1,6 +1,7 @@
 export type OrderType = "dine_in" | "takeaway" | "delivery";
 export type OrderStatus = "pending" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
 export type StaffRole = "admin" | "cashier" | "driver";
+export type DeliveryPaymentMethod = "cash" | "transfer";
 
 export type Category = {
   id: string; slug: string; name: string; kind: "food" | "drink"; note: string | null; sort_order: number;
@@ -34,6 +35,7 @@ export type Order = {
   table_id: string | null; table_label: string | null;
   completed_by: string | null; completed_by_name: string | null;
   completed_by_role: StaffRole | null; completed_at: string | null;
+  payment_method: DeliveryPaymentMethod | null;
   customer_name: string | null; customer_phone: string | null; arrival_time: string | null;
   delivery_address: string | null; delivery_zone: string | null;
   delivery_staff_name: string | null; delivery_staff_phone: string | null;
