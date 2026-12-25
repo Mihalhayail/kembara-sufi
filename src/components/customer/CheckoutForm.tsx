@@ -42,7 +42,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
     </div>
   );
 
-  const type: OrderType = chosen ?? (c.table ? "dine_in" : "takeaway");
+  const type = chosen;
   const bookingMode = type === "dine_in" && c.table?.code.toUpperCase() === "TABLE_000";
   const nameError = bookingMode ? bookingErrors.name : type === "delivery" ? deliveryErrors.name : undefined;
   const zone = type === "delivery" ? zones.find((z) => z.id === zoneId) : undefined;
@@ -52,6 +52,10 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    if (!type) {
+      setError("Pilih jenis pesanan sebelum melanjutkan.");
+      return;
+    }
     if (bookingMode) {
       const nextErrors = {
         name: name.trim() ? undefined : "Nama pelanggan wajib diisi.",
@@ -112,8 +116,8 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
       <h1 className="font-display text-3xl">Checkout</h1>
       <div className="grid grid-cols-3 gap-2">
         {options.map(({ id, label, hint, Icon, disabled }) => (
-          <button key={id} type="button" disabled={disabled} onClick={() => setType(id)} aria-pressed={type === id}
-            className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-center disabled:opacity-40 ${type === id ? "border-gold bg-gold-soft" : "border-neutral-200"}`}>
+          <button key={id} type="button" disabled={disabled} onClick={() => setType(id)} aria-pressed={chosen === id}
+            className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-center disabled:opacity-40 ${chosen === id ? "border-gold bg-gold-soft" : "border-neutral-200"}`}>
             <Icon size={22} className="text-gold-dark" />
             <span className="text-sm font-semibold">{label}</span>
             <span className="text-[11px] text-neutral-500">{hint}</span>
@@ -121,7 +125,9 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         ))}
       </div>
 
-      <div className="space-y-3">
+      {!type && <p role="status" className="rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">Pilih opsi pesanan di atas untuk melanjutkan checkout.</p>}
+
+      {type && <div className="space-y-3">
         <label className="block text-sm font-medium">Nama {bookingMode ? "pelanggan" : type === "dine_in" ? "(opsional)" : ""}
           <input className="field mt-1" name="name" required={bookingMode || type !== "dine_in"} maxLength={100}
             aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "checkout-name-error" : undefined}
@@ -210,7 +216,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         <label className="block text-sm font-medium">Catatan pesanan (opsional)
           <textarea className="field mt-1" name="note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-      </div>
+      </div>}
 
       <section className="card">
         <h2 className="font-semibold">Ringkasan pesanan</h2>
@@ -238,7 +244,9 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
       </section>
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
-      <button className="btn-gold w-full" disabled={sending}>{sending ? "Mengirim…" : "Confirm Order"}</button>
+      <button className="btn-gold w-full" disabled={!type || sending}>
+        {sending ? "Mengirim…" : type ? "Confirm Order" : "Pilih jenis pesanan"}
+      </button>
     </form>
   );
 }
