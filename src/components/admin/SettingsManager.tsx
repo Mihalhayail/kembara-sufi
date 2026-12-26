@@ -77,7 +77,7 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" disabled={readOnly} checked={temporarilyClosed}
           onChange={(e) => setTemporarilyClosed(e.target.checked)} />
-        Tutup website sementara karena libur mendadak
+        Tutup website sementara
       </label>
       <p className="text-xs text-neutral-500">Jika dicentang, seluruh halaman pelanggan dan pemesanan ditutup sampai opsi ini dinonaktifkan. Halaman admin tetap dapat dibuka.</p>
       {!readOnly && <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>}
