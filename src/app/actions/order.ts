@@ -35,6 +35,7 @@ const schema = z.object({
 const messages: Record<string, string> = {
   INVALID_TABLE: "Meja tidak dikenali atau sudah nonaktif. Scan ulang QR di mejamu.",
   NAME_REQUIRED: "Nama wajib diisi.",
+  TAKEAWAY_FIELDS_REQUIRED: "Nama dan nomor telepon wajib diisi untuk takeaway.",
   ARRIVAL_TIME_REQUIRED: "Jam kedatangan wajib diisi untuk booking.",
   DELIVERY_FIELDS_REQUIRED: "Nama, nomor telepon, dan alamat wajib diisi.",
   PAYMENT_METHOD_REQUIRED: "Pilih metode pembayaran Cash atau Transfer untuk delivery.",
@@ -67,6 +68,13 @@ export async function placeOrder(input: unknown): Promise<{ token: string } | { 
   }
   if (isBooking && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(parsed.data.arrival_time ?? "")) {
     return { error: "Jam kedatangan wajib diisi dengan format waktu yang valid." };
+  }
+  if (parsed.data.type === "takeaway") {
+    if (!parsed.data.customer_name) return { error: "Nama pelanggan wajib diisi untuk takeaway." };
+    if (!parsed.data.customer_phone) return { error: "Nomor telepon wajib diisi untuk takeaway." };
+    if (!/^\+?[\d\s()-]{7,}$/.test(parsed.data.customer_phone) || !/\d/.test(parsed.data.customer_phone)) {
+      return { error: "Nomor telepon takeaway tidak valid." };
+    }
   }
   if (parsed.data.type === "delivery") {
     if (!parsed.data.payment_method) return { error: "Pilih metode pembayaran Cash atau Transfer untuk delivery." };
