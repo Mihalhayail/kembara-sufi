@@ -140,7 +140,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
 
       {type && <div className="space-y-3">
         <label className="block text-sm font-medium">Nama {bookingMode ? "pelanggan" : type === "dine_in" ? "(opsional)" : "pelanggan"}
-          <input className="field mt-1" name="name" required={bookingMode || type !== "dine_in"} maxLength={100}
+          <input className="field mt-1" name="name" required={bookingMode || type === "takeaway" || type === "delivery"} maxLength={100}
             aria-invalid={Boolean(nameError)} aria-describedby={nameError ? "checkout-name-error" : undefined}
             onInvalid={() => {
               if (bookingMode) setBookingErrors((errors) => ({ ...errors, name: "Nama pelanggan wajib diisi." }));
@@ -171,7 +171,7 @@ export default function CheckoutForm({ zones, settings }: { zones: Zone[]; setti
         )}
         {type !== "dine_in" && (
           <label className="block text-sm font-medium">Nomor telepon {type === "takeaway" || type === "delivery" ? "*" : ""}
-            <input className="field mt-1" name="phone" type="tel" required={type !== "dine_in"} maxLength={30}
+            <input className="field mt-1" name="phone" type="tel" required={type === "takeaway" || type === "delivery"} maxLength={30}
               aria-invalid={Boolean(deliveryErrors.phone)}
               aria-describedby={deliveryErrors.phone ? "delivery-phone-error" : undefined}
               onInvalid={() => {
