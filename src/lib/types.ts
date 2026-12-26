@@ -1,5 +1,5 @@
 export type OrderType = "dine_in" | "takeaway" | "delivery";
-export type OrderStatus = "pending" | "accepted" | "preparing" | "ready" | "completed" | "cancelled";
+export type OrderStatus = "pending" | "accepted" | "ready" | "completed" | "cancelled";
 export type StaffRole = "admin" | "cashier" | "driver";
 export type DeliveryPaymentMethod = "cash" | "transfer";
 

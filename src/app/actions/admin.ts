@@ -7,6 +7,7 @@ import { clearDashboardUnlock, isDashboardUnlockedForUser, unlockDashboardForUse
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import type { OrderStatus } from "@/lib/types";
 
 type Result = { error?: string };
 const fail = (e: { message: string } | null, msg: string): Result => {
@@ -93,18 +94,35 @@ export async function getDashboardSalesStats(period: string, date: string | null
 // ---------- Pesanan (admin & kasir) ----------
 export async function setOrderStatus(orderId: string, status: string): Promise<Result> {
   const { db, role } = await requireStaff(["admin", "cashier", "driver"]);
-  const s = z.enum(["accepted", "preparing", "ready", "completed", "cancelled"]).safeParse(status);
+  const s = z.enum(["accepted", "ready", "completed", "cancelled"]).safeParse(status);
   if (!s.success || !id.safeParse(orderId).success) return { error: "Status tidak valid." };
+  const { data: order, error: readError } = await db.from("orders")
+    .select("status, type").eq("id", orderId).maybeSingle();
+  if (readError) return fail(readError, "Gagal memeriksa status pesanan.");
+  if (!order) return { error: "Pesanan tidak ditemukan." };
+  if (role === "driver" && order.type !== "delivery") {
+    return { error: "Driver hanya dapat mengubah status pesanan delivery." };
+  }
   if (role === "driver") {
     if (s.data === "cancelled") return { error: "Driver tidak dapat membatalkan pesanan." };
-    const { data, error } = await db.from("orders").update({ status: s.data })
-      .eq("id", orderId).eq("type", "delivery").select("id").maybeSingle();
-    if (error) return fail(error, "Gagal mengubah status pesanan delivery.");
-    if (!data) return { error: "Driver hanya dapat mengubah status pesanan delivery." };
-    return {};
   }
-  const { error } = await db.from("orders").update({ status: s.data }).eq("id", orderId);
-  return fail(error, "Gagal mengubah status. Mungkin sudah diubah kasir lain; muat ulang halaman.");
+  const allowedNext: Partial<Record<OrderStatus, OrderStatus[]>> = {
+    pending: ["accepted", "cancelled"],
+    accepted: ["ready", "cancelled"],
+    ready: ["completed", "cancelled"],
+  };
+  if (!allowedNext[order.status as OrderStatus]?.includes(s.data)) {
+    return { error: "Transisi status tidak valid. Muat ulang halaman dan coba lagi." };
+  }
+  let update = db.from("orders").update({ status: s.data })
+    .eq("id", orderId).eq("status", order.status);
+  if (role === "driver") update = update.eq("type", "delivery");
+  const { data, error } = await update.select("id").maybeSingle();
+  if (error) return fail(error, "Gagal mengubah status pesanan.");
+  if (!data) return { error: "Status pesanan sudah berubah atau kamu tidak memiliki akses. Muat ulang halaman." };
+  revalidatePath("/admin/orders");
+  revalidatePath("/");
+  return {};
 }
 
 export async function deleteOrder(orderId: string): Promise<Result> {

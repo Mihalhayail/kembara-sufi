@@ -12,6 +12,6 @@ export const typeLabel: Record<OrderType, string> = {
   dine_in: "Dine-in", takeaway: "Takeaway", delivery: "Delivery",
 };
 export const statusLabel: Record<OrderStatus, string> = {
-  pending: "Pending", accepted: "Accepted", preparing: "Preparing",
-  ready: "Ready", completed: "Completed", cancelled: "Cancelled",
+  pending: "Pending", accepted: "Accepted", ready: "Ready",
+  completed: "Completed", cancelled: "Cancelled",
 };

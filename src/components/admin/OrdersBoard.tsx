@@ -9,14 +9,13 @@ import { useLive } from "./useLive";
 
 const roleLabel: Record<StaffRole, string> = { admin: "Admin / Owner", cashier: "Kasir", driver: "Driver" };
 const next: Partial<Record<OrderStatus, OrderStatus>> = {
-  pending: "accepted", accepted: "preparing", preparing: "ready", ready: "completed",
+  pending: "accepted", accepted: "ready", ready: "completed",
 };
 function statusBadgeClass(status: OrderStatus) {
   switch (status.toLowerCase()) {
     case "cancelled": return "bg-red-100 text-red-800";
     case "pending": return "bg-red-100 text-red-800";
     case "accepted": return "bg-orange-100 text-orange-800";
-    case "preparing": return "bg-blue-100 text-blue-800";
     case "ready": return "bg-purple-100 text-purple-800";
     case "completed": return "bg-green-100 text-green-800";
     default: return "bg-gold-soft text-gold-dark";
@@ -116,7 +115,7 @@ export default function OrdersBoard({ rate, role }: { rate: number; role: StaffR
     let q = db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(200);
     const f = current.current;
     if (role === "driver") q = q.eq("type", "delivery");
-    if (f.status === "active") q = q.in("status", ["pending", "accepted", "preparing", "ready"]);
+    if (f.status === "active") q = q.in("status", ["pending", "accepted", "ready"]);
     else if (f.status !== "all") q = q.eq("status", f.status);
     if (f.type !== "all") q = q.eq("type", f.type);
     if (f.table !== "all") q = q.eq("table_label", f.table);
