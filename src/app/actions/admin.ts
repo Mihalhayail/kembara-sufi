@@ -226,6 +226,7 @@ export async function saveSettings(input: unknown): Promise<Result> {
     store_opens_at: z.iso.time({ precision: -1 }),
     store_closes_at: z.iso.time({ precision: -1 }),
     temporarily_closed: z.boolean(),
+    saturday_open: z.boolean(),
   }).refine((value) => value.store_opens_at !== value.store_closes_at, {
     message: "Jam buka dan tutup tidak boleh sama.",
   }).safeParse(input);

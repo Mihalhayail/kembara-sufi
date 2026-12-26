@@ -23,6 +23,7 @@ export type Settings = {
   restaurant_name: string; payment_info: string; egp_to_idr: number;
   store_opens_at: string; store_closes_at: string;
   temporarily_closed: boolean;
+  saturday_open: boolean;
 };
 export type TableRow = { id: string; code: string; label: string; is_active: boolean };
 

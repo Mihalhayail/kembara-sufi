@@ -1,7 +1,7 @@
 "use server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { isStoreOpen } from "@/lib/store-hours";
+import { isSaturdayInCairo, isStoreOpen } from "@/lib/store-hours";
 
 export async function validateTable(code: string) {
   if (!/^[A-Za-z0-9_-]{3,64}$/.test(code)) return null;
@@ -48,16 +48,19 @@ const messages: Record<string, string> = {
 export async function placeOrder(input: unknown): Promise<{ token: string } | { error: string }> {
   const db = createAdminClient();
   const { data: hours, error: hoursError } = await db.from("settings")
-    .select("store_opens_at, store_closes_at, temporarily_closed").eq("id", 1).single();
+    .select("store_opens_at, store_closes_at, temporarily_closed, saturday_open").eq("id", 1).single();
   if (hoursError) {
     console.error("Gagal memeriksa jam operasional sebelum pemesanan.", hoursError);
     return { error: "Jam operasional tidak dapat diperiksa. Coba lagi sebentar." };
   }
-  if (!isStoreOpen(new Date(), hours.store_opens_at, hours.store_closes_at, hours.temporarily_closed)) {
+  const now = new Date();
+  if (!isStoreOpen(now, hours.store_opens_at, hours.store_closes_at, hours.temporarily_closed, hours.saturday_open)) {
     return {
       error: hours.temporarily_closed
         ? "Pemesanan online ditutup sementara karena libur. Silakan coba kembali nanti."
-        : `Pemesanan online tutup. Silakan kembali pukul ${hours.store_opens_at.slice(0, 5)}–${hours.store_closes_at.slice(0, 5)} waktu Kairo.`,
+        : isSaturdayInCairo(now) && !hours.saturday_open
+          ? "Pemesanan tutup pada hari Sabtu. Silakan kembali pada hari operasional berikutnya."
+          : `Pemesanan online tutup. Silakan kembali pukul ${hours.store_opens_at.slice(0, 5)}–${hours.store_closes_at.slice(0, 5)} waktu Kairo.`,
     };
   }
   const parsed = schema.safeParse(input);

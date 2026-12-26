@@ -48,6 +48,7 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
   const [opensAt, setOpensAt] = useState(settings.store_opens_at.slice(0, 5));
   const [closesAt, setClosesAt] = useState(settings.store_closes_at.slice(0, 5));
   const [temporarilyClosed, setTemporarilyClosed] = useState(settings.temporarily_closed);
+  const [saturdayOpen, setSaturdayOpen] = useState(settings.saturday_open);
   const [msg, setMsg] = useState("");
   return (
     <form className="card space-y-3" onSubmit={async (e) => {
@@ -56,6 +57,7 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
         restaurant_name: name, payment_info: pay, egp_to_idr: Number(rate),
         store_opens_at: opensAt, store_closes_at: closesAt,
         temporarily_closed: temporarilyClosed,
+        saturday_open: saturdayOpen,
       });
       setMsg(r.error ?? "Tersimpan.");
     }}>
@@ -80,6 +82,12 @@ function General({ settings, readOnly }: { settings: Settings; readOnly: boolean
         Tutup website sementara
       </label>
       <p className="text-xs text-neutral-500">Jika dicentang, seluruh halaman pelanggan dan pemesanan ditutup sampai opsi ini dinonaktifkan. Halaman admin tetap dapat dibuka.</p>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" disabled={readOnly} checked={saturdayOpen}
+          onChange={(e) => setSaturdayOpen(e.target.checked)} />
+        Buka website pada hari Sabtu
+      </label>
+      <p className="text-xs text-neutral-500">Jika aktif, website mengikuti jam operasional pada hari Sabtu. Jika tidak aktif, pemesanan selalu ditutup pada hari Sabtu.</p>
       {!readOnly && <div className="flex items-center gap-3"><button className="btn-dark">Simpan</button><span className="text-sm text-neutral-500">{msg}</span></div>}
     </form>
   );
